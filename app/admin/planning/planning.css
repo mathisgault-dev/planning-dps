@@ -1,0 +1,160 @@
+/* ===== Onglets année / mois ===== */
+.navigation-annee {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.navigation-annee strong {
+  font-size: 1.3rem;
+  color: var(--bleu);
+  min-width: 60px;
+  text-align: center;
+}
+
+.onglets-mois {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+
+.onglets-mois button {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid #cfd6e4;
+  background: white;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--bleu);
+}
+
+.onglets-mois button.actif {
+  background: var(--bleu);
+  color: white;
+  border-color: var(--bleu);
+}
+
+/* ===== Cartes événement ===== */
+.liste-evenements {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.carte-evenement {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+  border-left: 8px solid var(--bleu);
+  display: grid;
+  grid-template-columns: 150px 1fr 230px;
+  gap: 16px;
+  padding: 16px;
+}
+
+.carte-evenement.annule {
+  background: #fff1f1;
+}
+
+.carte-evenement.annule .ce-titre,
+.carte-evenement.annule .ce-details {
+  text-decoration: line-through;
+  color: #999;
+}
+
+.ce-date {
+  border-right: 1px solid #eee;
+  padding-right: 12px;
+}
+
+.ce-jour {
+  font-weight: 700;
+  color: #555;
+}
+
+.ce-numero {
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: var(--bleu);
+}
+
+.ce-fin {
+  font-size: 0.9rem;
+  color: #555;
+  margin-top: 4px;
+}
+
+.ce-titre-ligne {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.ce-titre {
+  font-size: 1.2rem;
+}
+
+.ce-details div {
+  margin: 3px 0;
+}
+
+.ce-infos {
+  margin-top: 8px !important;
+  padding: 8px 10px;
+  background: #f6f8fb;
+  border-radius: 8px;
+  white-space: pre-line;
+  font-size: 0.95rem;
+}
+
+.ce-droite {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.statut {
+  display: block;
+  text-align: center;
+  color: white;
+  font-weight: 800;
+  padding: 10px;
+  border-radius: 8px;
+  font-size: 1.05rem;
+  text-transform: uppercase;
+}
+
+.ce-case {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 0.95rem;
+}
+
+.ce-case input {
+  width: 18px;
+  height: 18px;
+}
+
+/* ===== Fenêtre plus large pour le formulaire ===== */
+.fenetre.large {
+  max-width: 780px;
+}
+
+@media (max-width: 850px) {
+  .carte-evenement {
+    grid-template-columns: 1fr;
+  }
+  .ce-date {
+    border-right: none;
+    border-bottom: 1px solid #eee;
+    padding-bottom: 8px;
+  }
+}
