@@ -22,10 +22,6 @@ const STATUT_EXCEL = {
 
 const SYMBOLES = { EN_ATTENTE: ' ?', EXCUSE: ' *', ABSENT: ' €' };
 
-const REGLE =
-  "Une équipe est composée au minimum de un chef d'équipe et deux secouristes PSE 2 et un secouriste PSE 1, " +
-  '(ou trois PSE 2)  //  Un binôme est composé de un PSE 1 et un PSE 2 ou deux PSE 2  //  (1 seul mineur par équipe)';
-
 // ---------- Outils ----------
 
 function nomExcel(a) {
@@ -458,26 +454,8 @@ export default function TableauPlanning({ titre, evenements, mode = 'lecture', a
                 )}
               </Fragment>
             ))}
-
-            <tr className="tp-separateur">
-              <td colSpan={NB_COLONNES} />
-            </tr>
-            <tr className="tp-regle">
-              <td colSpan={NB_COLONNES}>
-                <div className="tp-txt regle">{REGLE}</div>
-              </td>
-            </tr>
           </tbody>
         </table>
-      </div>
-
-      <div className="tp-legende">
-        <span style={{ background: '#dce6f1', color: '#2f6eba' }}>Inscrit présent</span>
-        <span>* excusé</span>
-        <span style={{ color: '#e00000' }}>€ Absent</span>
-        <span style={{ background: '#ffc000' }}>? En attente</span>
-        <span style={{ background: '#ffc000' }}>DPS Hors Dpt</span>
-        <span style={{ background: '#f8cbad' }}>Mission Préfecture</span>
       </div>
     </div>
   );
