@@ -75,6 +75,7 @@ function appliquerPlaces(lignes, nbPlaces, largeur) {
 function classePresence(a) {
   let c = '';
   if (a.statut_presence === 'EN_ATTENTE') c += ' tp-attente';
+  if (a.statut_presence === 'EXCUSE') c += ' tp-excuse';
   if (a.statut_presence === 'ABSENT') c += ' tp-absent';
   if (a.moi) c += ' tp-moi';
   return c;
@@ -120,7 +121,7 @@ function CellulePersonne({ a }) {
   return (
     <td className={'tp-personne' + classePresence(a)}>
       {nomExcel(a)} {role.court && <small>({role.court})</small>}
-      <b>{SYMBOLES[a.statut_presence] || ''}</b>
+      <b className="tp-symbole">{SYMBOLES[a.statut_presence] || ''}</b>
     </td>
   );
 }
@@ -272,7 +273,7 @@ function BlocEvenement({ ev, mode, actions }) {
                 className={'tp-fonction' + classePresence(a)}
               >
                 {a.fonction} : <b>{nomExcel(a)}</b>
-                <b>{SYMBOLES[a.statut_presence] || ''}</b>
+                <b className="tp-symbole">{SYMBOLES[a.statut_presence] || ''}</b>
               </td>
             ))}
 
@@ -380,7 +381,7 @@ function BlocFormation({ ev, mode, actions }) {
               return (
                 <td key={j} className={'tp-participant' + classePresence(c.a)}>
                   {nomExcel(c.a)} <small>({niveau(c.a)})</small>
-                  <b>{SYMBOLES[c.a.statut_presence] || ''}</b>
+                  <b className="tp-symbole">{SYMBOLES[c.a.statut_presence] || ''}</b>
                 </td>
               );
             })}
