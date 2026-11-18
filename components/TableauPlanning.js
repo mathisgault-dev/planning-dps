@@ -25,16 +25,16 @@ const FOND_HORS_DEPARTEMENT = '#ffc000';
 
 const SYMBOLES = { EN_ATTENTE: ' ?', EXCUSE: ' *', ABSENT: ' €' };
 
-// ---------- Couleurs des fonctions ----------
+// ---------- Couleurs des fonctions (bien distinctes des couleurs des secouristes) ----------
 
 const COULEURS_FONCTIONS = {
-  conducteur: '#fcd5b4', // Conducteur Médecin
-  secretariat: '#e4dfec', // Secrétaire P.M.A., Secrétariat
-  dispositif: '#dce6f1', // Resp. Dispositif, Resp. Adj. Dispositif
-  jury: '#b7dee8', // Jury d'examen
-  formation: '#fff2cc', // Formateur, Aide formateur
-  poste: '#c4d79b', // Chef de poste, Chef P.M.A., Resp. P.M.A.
-  autre: '#d8e4bc', // toute autre fonction
+  dispositif: '#b4a7d6', // violet     : Resp. Dispositif, Resp. Adj. Dispositif
+  poste: '#93c47d', // vert franc : Chef de poste, Chef P.M.A., Resp. P.M.A.
+  secretariat: '#ea9999', // rose       : Secrétaire P.M.A., Secrétariat
+  conducteur: '#6fa8dc', // bleu       : Conducteur Médecin
+  formation: '#cc9966', // brun clair : Formateur, Aide formateur
+  jury: '#76a5af', // bleu canard : Jury d'examen
+  autre: '#b7b7b7', // gris moyen : toute autre fonction
 };
 
 // Reconnaît le groupe d'une fonction d'après son nom (sans accents, sans points)
