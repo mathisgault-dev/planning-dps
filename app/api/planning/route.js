@@ -9,7 +9,7 @@ const SELECTION =
   'id, type, titre, lieu, lieu_precis, date_debut, date_fin, heure_debut, heure_fin, ' +
   'infos, tenue, participants_externes, statut, convocation_envoyee, message_rdv, nb_places, consignes, ' +
   'planning_evenement_vehicules(planning_vehicules(nom)), ' +
-  'planning_affectations(membre_id, role, fonction, equipe, statut_presence, planning_membres(prenom, nom))';
+  'planning_affectations(membre_id, externe, role, fonction, equipe, statut_presence, planning_membres(prenom, nom))';
 
 // On ne renvoie que le nécessaire : prénom + initiale, jamais de téléphone
 function nettoyer(ev, moiId) {
@@ -36,13 +36,14 @@ function nettoyer(ev, moiId) {
       .filter(Boolean)
       .sort(),
     affectations: ev.planning_affectations.map((a) => ({
-      prenom: a.planning_membres?.prenom || '?',
-      nom: (a.planning_membres?.nom || '').charAt(0),
+      prenom: a.externe || a.planning_membres?.prenom || '?',
+      nom: a.externe ? '' : (a.planning_membres?.nom || '').charAt(0),
+      externe: a.externe || null,
       role: a.role,
       fonction: a.fonction,
       equipe: a.equipe,
       statut_presence: a.statut_presence,
-      moi: a.membre_id === moiId,
+      moi: !!a.membre_id && a.membre_id === moiId,
     })),
   };
 }
