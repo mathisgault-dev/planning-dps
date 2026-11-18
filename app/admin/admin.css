@@ -1,0 +1,133 @@
+/* ===== Écran de connexion ===== */
+.admin-centre {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.carte-connexion {
+  background: white;
+  padding: 32px;
+  border-radius: 16px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  width: 100%;
+  max-width: 380px;
+}
+
+.carte-connexion h1 {
+  color: var(--bleu);
+  margin-top: 0;
+  font-size: 1.5rem;
+}
+
+.carte-connexion label {
+  display: block;
+  font-weight: 600;
+  margin: 14px 0 6px;
+}
+
+.carte-connexion input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  font-size: 1rem;
+}
+
+.carte-connexion button {
+  margin-top: 20px;
+  width: 100%;
+}
+
+.erreur {
+  color: var(--rouge);
+  margin-top: 12px;
+  font-weight: 600;
+}
+
+/* ===== En-tête et menu ===== */
+.admin-entete {
+  background: var(--bleu);
+  color: white;
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.admin-entete strong {
+  font-size: 1.2rem;
+}
+
+.admin-menu {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.admin-menu a {
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.admin-menu a:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.admin-menu a.actif {
+  background: white;
+  color: var(--bleu);
+}
+
+.bouton-deconnexion {
+  background: transparent;
+  color: white;
+  border: 1px solid white;
+  padding: 8px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.admin-contenu {
+  padding: 24px;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+/* ===== Tableau de bord ===== */
+.tuiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.tuile {
+  background: white;
+  border-radius: 14px;
+  padding: 22px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+  border-left: 6px solid var(--bleu);
+  display: block;
+}
+
+.tuile:hover {
+  transform: translateY(-2px);
+}
+
+.tuile .chiffre {
+  font-size: 2.2rem;
+  font-weight: 700;
+  color: var(--bleu);
+}
+
+.tuile .legende {
+  color: #555;
+  font-weight: 600;
+}
