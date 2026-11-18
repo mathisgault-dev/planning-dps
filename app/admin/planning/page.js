@@ -14,8 +14,17 @@ import {
   dateCourte,
   horairesTexte,
 } from '../../../lib/planning';
+import {
+  infoRole,
+  infoPresence,
+  nomCourt,
+  grouperParEquipe,
+  verifierEquipe,
+} from '../../../lib/affectations';
+import Inscriptions from './Inscriptions';
 import '../commun.css';
 import './planning.css';
+import './inscriptions.css';
 
 const EVENEMENT_VIDE = {
   type: 'DPS',
@@ -35,6 +44,62 @@ const EVENEMENT_VIDE = {
   vehicules: [],
 };
 
+// ----- Résumé des équipes affiché sur la carte -----
+function ResumeEquipes({ affectations }) {
+  if (!affectations || affectations.length === 0) return null;
+
+  const getMembre = (a) => a.planning_membres;
+  const groupes = grouperParEquipe(affectations, getMembre);
+  const avecFonction = affectations.filter((a) => a.fonction);
+
+  return (
+    <div className="ce-equipes">
+      {groupes.map(([numero, liste]) => {
+        const verif =
+          numero === 0
+            ? null
+            : verifierEquipe(liste.map((a) => ({ ...a, mineur: a.planning_membres?.mineur })));
+        return (
+          <div key={numero} className="ligne-equipe">
+            <span className="nom-equipe">{numero === 0 ? 'Hors équipe' : `Équipe ${numero}`}</span>
+            {liste.map((a) => {
+              const role = infoRole(a.role);
+              const presence = infoPresence(a.statut_presence);
+              return (
+                <span
+                  key={a.id}
+                  className={
+                    'personne presence-' + a.statut_presence +
+                    (a.planning_membres?.mineur ? ' mineur' : '')
+                  }
+                >
+                  {nomCourt(a.planning_membres)} {role.court && <small>({role.court})</small>}
+                  {presence.symbole}
+                </span>
+              );
+            })}
+            {verif && (
+              <span className={'verif ' + (verif.ok ? 'ok' : 'ko')} title={verif.problemes.join(', ')}>
+                {verif.ok ? '✅' : '⚠️ ' + verif.problemes.join(', ')}
+              </span>
+            )}
+          </div>
+        );
+      })}
+
+      {avecFonction.length > 0 && (
+        <div className="fonctions">
+          {avecFonction.map((a) => (
+            <span key={a.id}>
+              <strong>{a.fonction} :</strong> {nomCourt(a.planning_membres)}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Planning() {
   const maintenant = new Date();
   const [annee, setAnnee] = useState(maintenant.getFullYear());
@@ -43,6 +108,7 @@ export default function Planning() {
   const [vehicules, setVehicules] = useState([]);
   const [chargement, setChargement] = useState(true);
   const [formulaire, setFormulaire] = useState(null);
+  const [inscriptionsDe, setInscriptionsDe] = useState(null);
   const [erreur, setErreur] = useState('');
   const [enregistrement, setEnregistrement] = useState(false);
 
@@ -57,7 +123,12 @@ export default function Planning() {
 
     const { data, error } = await supabase
       .from('planning_evenements')
-      .select('*, planning_evenement_vehicules(vehicule_id, planning_vehicules(nom))')
+      .select(
+        '*, ' +
+          'planning_evenement_vehicules(vehicule_id, planning_vehicules(nom)), ' +
+          'planning_affectations(id, membre_id, role, fonction, equipe, statut_presence, ' +
+          'planning_membres(nom, prenom, qualification, mineur))'
+      )
       .gte('date_debut', debutRecherche)
       .lte('date_debut', finMois)
       .order('date_debut')
@@ -263,6 +334,7 @@ export default function Planning() {
               .filter(Boolean)
               .sort();
             const horaires = horairesTexte(ev);
+            const nbInscrits = ev.planning_affectations.length;
 
             return (
               <div
@@ -296,10 +368,16 @@ export default function Planning() {
                     {ev.participants_externes && <div>👥 {ev.participants_externes}</div>}
                     {ev.infos && <div className="ce-infos">{ev.infos}</div>}
                   </div>
+
+                  <ResumeEquipes affectations={ev.planning_affectations} />
                 </div>
 
                 <div className="ce-droite">
                   <span className="statut" style={{ background: statut.couleur }}>{statut.nom}</span>
+
+                  <button className="btn" onClick={() => setInscriptionsDe(ev)}>
+                    👥 Inscriptions ({nbInscrits})
+                  </button>
 
                   <label className="ce-case">
                     <input
@@ -328,6 +406,17 @@ export default function Planning() {
             );
           })}
         </div>
+      )}
+
+      {/* ----- Fenêtre des inscriptions ----- */}
+      {inscriptionsDe && (
+        <Inscriptions
+          evenement={inscriptionsDe}
+          onFermer={() => {
+            setInscriptionsDe(null);
+            charger();
+          }}
+        />
       )}
 
       {/* ----- Fenêtre création / modification ----- */}
