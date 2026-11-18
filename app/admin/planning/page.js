@@ -45,8 +45,9 @@ function normaliser(ev) {
       .sort(),
     affectations: ev.planning_affectations.map((a) => ({
       id: a.id,
-      prenom: a.planning_membres?.prenom || '?',
-      nom: a.planning_membres?.nom || '',
+      prenom: a.externe || a.planning_membres?.prenom || '?',
+      nom: a.externe ? '' : a.planning_membres?.nom || '',
+      externe: a.externe || null,
       role: a.role,
       fonction: a.fonction,
       equipe: a.equipe,
@@ -82,7 +83,7 @@ export default function Planning() {
       .select(
         '*, ' +
           'planning_evenement_vehicules(vehicule_id, planning_vehicules(nom)), ' +
-          'planning_affectations(id, membre_id, role, fonction, equipe, statut_presence, ' +
+          'planning_affectations(id, membre_id, externe, role, fonction, equipe, statut_presence, ' +
           'planning_membres(nom, prenom, qualification, mineur))'
       )
       .gte('date_debut', debutRecherche)
