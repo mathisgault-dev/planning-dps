@@ -1,0 +1,273 @@
+.appli {
+  max-width: 640px;
+  margin: 0 auto;
+  min-height: 100vh;
+  padding-bottom: 40px;
+}
+
+/* ===== Connexion ===== */
+.appli-connexion {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.appli-carte-connexion {
+  background: white;
+  border-radius: 18px;
+  padding: 28px 22px;
+  width: 100%;
+  max-width: 380px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+}
+
+.appli-carte-connexion h1 {
+  color: var(--bleu);
+  margin: 0 0 4px;
+}
+
+.appli-carte-connexion label {
+  display: block;
+  font-weight: 600;
+  margin: 16px 0 6px;
+}
+
+.appli-carte-connexion input {
+  width: 100%;
+  padding: 14px;
+  font-size: 1.1rem;
+  border: 1px solid #ccc;
+  border-radius: 10px;
+}
+
+.appli-carte-connexion .bouton {
+  width: 100%;
+  margin-top: 22px;
+}
+
+.appli-erreur {
+  color: var(--rouge);
+  font-weight: 600;
+  margin-top: 14px;
+}
+
+/* ===== En-tête ===== */
+.appli-entete {
+  background: var(--bleu);
+  color: white;
+  padding: 14px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.appli-entete strong {
+  font-size: 1.15rem;
+}
+
+.appli-entete small {
+  display: block;
+  opacity: 0.85;
+}
+
+.appli-deco {
+  background: transparent;
+  border: 1px solid white;
+  color: white;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-weight: 600;
+}
+
+/* ===== Onglets ===== */
+.appli-onglets {
+  display: flex;
+  background: white;
+  border-bottom: 1px solid #e3e8f0;
+  position: sticky;
+  top: 62px;
+  z-index: 9;
+}
+
+.appli-onglets button {
+  flex: 1;
+  padding: 14px;
+  border: none;
+  background: white;
+  font-weight: 700;
+  font-size: 1rem;
+  color: #666;
+  border-bottom: 3px solid transparent;
+}
+
+.appli-onglets button.actif {
+  color: var(--bleu);
+  border-bottom-color: var(--bleu);
+}
+
+.appli-mois {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+}
+
+.appli-mois strong {
+  font-size: 1.15rem;
+  color: var(--bleu);
+}
+
+.appli-mois button {
+  border: none;
+  background: white;
+  border-radius: 10px;
+  padding: 10px 16px;
+  font-size: 1.1rem;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+/* ===== Cartes ===== */
+.appli-liste {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.appli-vide {
+  text-align: center;
+  color: #777;
+  padding: 40px 20px;
+}
+
+.appli-ev {
+  background: white;
+  border-radius: 14px;
+  border-left: 7px solid var(--bleu);
+  padding: 14px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.appli-ev.annule {
+  background: #fff1f1;
+}
+
+.appli-ev.annule .appli-titre,
+.appli-ev.annule .appli-details {
+  text-decoration: line-through;
+  color: #999;
+}
+
+.appli-ev.inscrit {
+  box-shadow: 0 0 0 2px var(--vert), 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.appli-haut {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.appli-date {
+  font-weight: 700;
+  color: #444;
+}
+
+.appli-statut {
+  color: white;
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 4px 8px;
+  border-radius: 6px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.appli-titre {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin: 4px 0 8px;
+}
+
+.appli-moi {
+  background: #dff3e3;
+  color: #1e5f2c;
+  font-weight: 700;
+  padding: 8px 10px;
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+
+.appli-details div {
+  margin: 4px 0;
+}
+
+.appli-infos {
+  background: #f6f8fb;
+  padding: 8px 10px;
+  border-radius: 8px;
+  white-space: pre-line;
+  margin-top: 8px !important;
+}
+
+.appli-equipes {
+  margin-top: 10px;
+}
+
+.appli-equipes summary {
+  font-weight: 700;
+  color: var(--bleu);
+  cursor: pointer;
+  padding: 6px 0;
+}
+
+.appli-equipe {
+  margin: 8px 0;
+}
+
+.appli-equipe-nom {
+  font-weight: 700;
+  color: var(--bleu);
+  margin-bottom: 4px;
+}
+
+.appli-personnes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.appli-personne {
+  background: #eef3fb;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+
+.appli-personne small {
+  color: var(--rouge);
+  font-weight: 700;
+}
+
+.appli-personne.moi {
+  background: #dff3e3;
+  font-weight: 700;
+}
+
+.appli-personne.EXCUSE,
+.appli-personne.ABSENT {
+  text-decoration: line-through;
+  color: #888;
+}
+
+.appli-fonctions {
+  font-size: 0.9rem;
+  margin-top: 6px;
+}
