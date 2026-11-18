@@ -28,28 +28,15 @@
   line-height: 1.25;
 }
 
-/* Textes longs : retour à la ligne avec une largeur maximum */
-.tp-txt {
-  white-space: pre-line;
-  margin: 0 auto;
-}
-
-.tp-txt.court {
-  max-width: 190px;
-  white-space: normal;
-}
-
-.tp-txt.moyen {
-  max-width: 300px;
-}
-
+/* Textes : jamais de retour à la ligne automatique,
+   seulement là où on a appuyé sur Entrée dans le formulaire */
+.tp-txt,
+.tp-txt.court,
+.tp-txt.moyen,
 .tp-txt.long {
-  max-width: 520px;
-}
-
-.tp-txt.regle {
-  max-width: 1000px;
-  white-space: normal;
+  white-space: pre;
+  max-width: none;
+  margin: 0 auto;
 }
 
 /* Titre du mois et en-têtes */
@@ -334,31 +321,7 @@ button.tp-coche {
   color: #1f4ea8;
 }
 
-/* Règle en bas + légende */
-.tp-regle td {
-  background: #fde9d9;
-  color: #e00000;
-  font-weight: 700;
-  font-size: 12px;
-  padding: 5px;
-}
-
 .tp-aucun {
   padding: 20px !important;
   color: #777;
-}
-
-.tp-legende {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.tp-legende span {
-  border: 1px solid #333;
-  padding: 4px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  background: #fff;
 }
