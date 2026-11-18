@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment } from 'react';
-import { infoType, jourSemaine, dateCourte, horairesTexte } from '../lib/planning';
+import { infoType, estFormation, jourSemaine, dateCourte, horairesTexte } from '../lib/planning';
 import { infoRole, grouperParEquipe, verifierEquipe } from '../lib/affectations';
 import './tableau-planning.css';
 
@@ -102,7 +102,7 @@ function alertesEquipes(ev) {
     alertes.push(`${nbOccupees(ev)} inscrits pour ${ev.nb_places} places`);
   }
 
-  if (ev.type !== 'FORMATION') {
+  if (!estFormation(ev)) {
     const avecEquipe = (ev.affectations || []).filter((a) => a.equipe);
     grouperParEquipe(avecEquipe, (a) => a).forEach(([numero, liste]) => {
       const verif = verifierEquipe(liste);
@@ -452,7 +452,7 @@ export default function TableauPlanning({ titre, evenements, mode = 'lecture', a
                     <td colSpan={NB_COLONNES} />
                   </tr>
                 )}
-                {ev.type === 'FORMATION' ? (
+                {estFormation(ev) ? (
                   <BlocFormation ev={ev} mode={mode} actions={actions} />
                 ) : (
                   <BlocEvenement ev={ev} mode={mode} actions={actions} />
