@@ -94,10 +94,14 @@
   font-weight: 600;
 }
 
+/* Toute la largeur de l'écran */
 .admin-contenu {
-  padding: 24px;
-  max-width: 1400px;
-  margin: 0 auto;
+  padding: 16px 20px;
+}
+
+/* Dans l'espace responsables, le tableau du planning prend toute la largeur */
+.admin-contenu .tp {
+  width: 100%;
 }
 
 /* ===== Tableau de bord ===== */
