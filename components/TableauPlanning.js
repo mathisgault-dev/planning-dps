@@ -72,6 +72,28 @@ function MotPrefecture() {
   );
 }
 
+// Date : drapeau bleu / blanc / rouge pour la préfecture, simple pour les autres
+function DateEvenement({ ev, tricolore }) {
+  const [aaaa, mm, jj] = ev.date_debut.split('-');
+  return (
+    <div className="tp-date-boites">
+      {tricolore ? (
+        <>
+          <span className="tp-jour">{jj}</span>
+          <span className="tp-mois-blanc">{mm}</span>
+          <span className="tp-annee">{aaaa.slice(2)}</span>
+        </>
+      ) : (
+        <>
+          <span>{jj}</span>
+          <span>{mm}.</span>
+          <span>{aaaa.slice(2)}</span>
+        </>
+      )}
+    </div>
+  );
+}
+
 // ---------- Outils ----------
 
 // Membre : "Thibault J" — Renfort extérieur : "FFSS 89"
@@ -301,7 +323,6 @@ function BlocEvenement({ ev, mode, actions }) {
   if (ev.consignes) lignes.push({ sorte: 'consigne' });
 
   const R = lignes.length;
-  const [aaaa, mm, jj] = ev.date_debut.split('-');
   const classeLigne = ev.statut === 'ANNULE' ? 'tp-annule' : '';
 
   return (
@@ -310,15 +331,7 @@ function BlocEvenement({ ev, mode, actions }) {
         <tr key={i} className={classeLigne}>
           {i === 0 && (
             <td rowSpan={R} className="tp-date">
-              <div className="tp-date-boites">
-                <span className="tp-jour">{jj}</span>
-                {estPrefecture ? (
-                  <span className="tp-mois-blanc">{mm}</span>
-                ) : (
-                  <span>{mm}.</span>
-                )}
-                <span className="tp-annee">{aaaa.slice(2)}</span>
-              </div>
+              <DateEvenement ev={ev} tricolore={estPrefecture} />
               <div className="tp-semaine">{jourSemaine(ev.date_debut)}</div>
               {ev.date_fin && (
                 <div className="tp-au">
