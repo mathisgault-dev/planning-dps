@@ -25,6 +25,35 @@ const FOND_HORS_DEPARTEMENT = '#ffc000';
 
 const SYMBOLES = { EN_ATTENTE: ' ?', EXCUSE: ' *', ABSENT: ' €' };
 
+// ---------- Couleurs des fonctions ----------
+
+const COULEURS_FONCTIONS = {
+  conducteur: '#fcd5b4', // Conducteur Médecin
+  secretariat: '#e4dfec', // Secrétaire P.M.A., Secrétariat
+  dispositif: '#dce6f1', // Resp. Dispositif, Resp. Adj. Dispositif
+  jury: '#b7dee8', // Jury d'examen
+  formation: '#fff2cc', // Formateur, Aide formateur
+  poste: '#c4d79b', // Chef de poste, Chef P.M.A., Resp. P.M.A.
+  autre: '#d8e4bc', // toute autre fonction
+};
+
+// Reconnaît le groupe d'une fonction d'après son nom (sans accents, sans points)
+function couleurFonction(fonction) {
+  const t = (fonction || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\./g, '');
+
+  if (t.includes('conducteur')) return COULEURS_FONCTIONS.conducteur;
+  if (t.includes('secr')) return COULEURS_FONCTIONS.secretariat;
+  if (t.includes('dispositif')) return COULEURS_FONCTIONS.dispositif;
+  if (t.includes('jury')) return COULEURS_FONCTIONS.jury;
+  if (t.includes('form')) return COULEURS_FONCTIONS.formation;
+  if (t.includes('poste') || t.includes('pma')) return COULEURS_FONCTIONS.poste;
+  return COULEURS_FONCTIONS.autre;
+}
+
 // ---------- Outils ----------
 
 // Membre : "Thibault J" — Renfort extérieur : "FFSS 89"
@@ -127,6 +156,19 @@ function CellulePersonne({ a }) {
   return (
     <td className={'tp-personne' + classePresence(a)}>
       {nomExcel(a)} {role.court && <small>({role.court})</small>}
+      <b className="tp-symbole">{SYMBOLES[a.statut_presence] || ''}</b>
+    </td>
+  );
+}
+
+function CelluleFonction({ a, colSpan }) {
+  return (
+    <td
+      colSpan={colSpan}
+      className={'tp-fonction' + classePresence(a)}
+      style={{ background: couleurFonction(a.fonction) }}
+    >
+      {a.fonction} : <b>{nomExcel(a)}</b>
       <b className="tp-symbole">{SYMBOLES[a.statut_presence] || ''}</b>
     </td>
   );
@@ -275,14 +317,7 @@ function BlocEvenement({ ev, mode, actions }) {
 
           {ligne.sorte === 'fonction' &&
             ligne.cellules.map((a, j) => (
-              <td
-                key={j}
-                colSpan={ligne.cellules.length === 1 ? 4 : 2}
-                className={'tp-fonction' + classePresence(a)}
-              >
-                {a.fonction} : <b>{nomExcel(a)}</b>
-                <b className="tp-symbole">{SYMBOLES[a.statut_presence] || ''}</b>
-              </td>
+              <CelluleFonction key={j} a={a} colSpan={ligne.cellules.length === 1 ? 4 : 2} />
             ))}
 
           {ligne.sorte === 'consigne' && (
