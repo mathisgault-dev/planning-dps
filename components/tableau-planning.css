@@ -142,9 +142,11 @@
   font-size: 13px;
 }
 
-/* Personnes */
+/* Personnes inscrites : case cyan, nom noir, rôle en petit rouge (comme le Sheet) */
 .tp-personne {
-  font-size: 12px;
+  background: #00ffff;
+  color: #000;
+  font-size: 13px;
   height: 20px;
 }
 
@@ -293,7 +295,7 @@ button.tp-coche {
 }
 
 .tp-participant {
-  background: #33e6f5;
+  background: #00ffff;
   color: #1f4ea8;
   font-size: 12px;
   height: 20px;
