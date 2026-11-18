@@ -156,6 +156,13 @@
   font-size: 10px;
 }
 
+/* Renfort extérieur (ex : FFSS 89) : case orange clair, texte gras noir */
+.tp-externe {
+  background: #ffe699 !important;
+  color: #000 !important;
+  font-weight: 700;
+}
+
 /* Excusé (*) : case blanche, tout en gras, rôle et * en rouge */
 .tp-excuse {
   background: #ffffff !important;
