@@ -23,6 +23,13 @@ const STATUT_EXCEL = {
 // Couleur des cases Manifestation / Lieu pour un DPS hors département
 const FOND_HORS_DEPARTEMENT = '#ffc000';
 
+// Couleur turquoise des missions préfecture
+const FOND_PREFECTURE = '#4bc8d4';
+
+// Couleurs du drapeau
+const BLEU_FRANCE = '#0033cc';
+const ROUGE_FRANCE = '#e00000';
+
 const SYMBOLES = { EN_ATTENTE: ' ?', EXCUSE: ' *', ABSENT: ' €' };
 
 // ---------- Couleurs des fonctions (bien distinctes des couleurs des secouristes) ----------
@@ -52,6 +59,17 @@ function couleurFonction(fonction) {
   if (t.includes('form')) return COULEURS_FONCTIONS.formation;
   if (t.includes('poste') || t.includes('pma')) return COULEURS_FONCTIONS.poste;
   return COULEURS_FONCTIONS.autre;
+}
+
+// "(Préfecture)" en bleu, blanc, rouge
+function MotPrefecture() {
+  return (
+    <span className="tp-prefecture">
+      <span style={{ color: BLEU_FRANCE }}>(Pré</span>
+      <span style={{ color: '#ffffff' }}>fec</span>
+      <span style={{ color: ROUGE_FRANCE }}>ture)</span>
+    </span>
+  );
 }
 
 // ---------- Outils ----------
@@ -146,12 +164,18 @@ function alertesEquipes(ev) {
 
 // ---------- Cellules communes ----------
 
-function CelluleVide({ sorte }) {
+// couleurHorsPlaces : remplace le jaune (ex : turquoise pour la préfecture)
+function CelluleVide({ sorte, couleurHorsPlaces }) {
+  if (sorte === 'jaune' && couleurHorsPlaces) {
+    return (
+      <td className="tp-vide" style={{ background: couleurHorsPlaces, borderColor: couleurHorsPlaces }} />
+    );
+  }
   return <td className={sorte === 'jaune' ? 'tp-hors-places' : 'tp-vide'} />;
 }
 
-function CellulePersonne({ a }) {
-  if (!a || typeof a === 'string') return <CelluleVide sorte={a} />;
+function CellulePersonne({ a, couleurHorsPlaces }) {
+  if (!a || typeof a === 'string') return <CelluleVide sorte={a} couleurHorsPlaces={couleurHorsPlaces} />;
   const role = infoRole(a.role);
   return (
     <td className={'tp-personne' + classePresence(a)}>
@@ -237,8 +261,22 @@ function CelluleVehicules({ ev, rowSpan }) {
 
 function BlocEvenement({ ev, mode, actions }) {
   const type = infoType(ev.type);
-  const fondManif = ev.hors_departement ? FOND_HORS_DEPARTEMENT : type.fond;
-  const texteManif = ev.hors_departement ? '#000000' : type.texte;
+  const estPrefecture = ev.type === 'PREFECTURE';
+
+  let fondManif = type.fond;
+  let texteManif = type.texte;
+  if (estPrefecture) {
+    fondManif = FOND_PREFECTURE;
+    texteManif = '#000000';
+  }
+  if (ev.hors_departement) {
+    fondManif = FOND_HORS_DEPARTEMENT;
+    texteManif = '#000000';
+  }
+
+  // Couleur des cases au-delà des places et de la bande des consignes
+  const couleurHorsPlaces = estPrefecture ? FOND_PREFECTURE : null;
+
   const affs = ev.affectations || [];
 
   // Lignes d'équipes (4 cases par ligne)
@@ -274,7 +312,11 @@ function BlocEvenement({ ev, mode, actions }) {
             <td rowSpan={R} className="tp-date">
               <div className="tp-date-boites">
                 <span className="tp-jour">{jj}</span>
-                <span>{mm}.</span>
+                {estPrefecture ? (
+                  <span className="tp-mois-blanc">{mm}</span>
+                ) : (
+                  <span>{mm}.</span>
+                )}
                 <span className="tp-annee">{aaaa.slice(2)}</span>
               </div>
               <div className="tp-semaine">{jourSemaine(ev.date_debut)}</div>
@@ -288,7 +330,15 @@ function BlocEvenement({ ev, mode, actions }) {
 
           {i === 0 && (
             <td className="tp-manif" style={{ background: fondManif, color: texteManif }}>
-              <div className="tp-txt court">{ev.titre}</div>
+              <div className="tp-txt court">
+                {ev.titre}
+                {estPrefecture && (
+                  <>
+                    {'  '}
+                    <MotPrefecture />
+                  </>
+                )}
+              </div>
             </td>
           )}
           {i === 0 && (
@@ -313,7 +363,9 @@ function BlocEvenement({ ev, mode, actions }) {
           )}
 
           {ligne.sorte === 'equipe' &&
-            ligne.cellules.map((a, j) => <CellulePersonne key={j} a={a} />)}
+            ligne.cellules.map((a, j) => (
+              <CellulePersonne key={j} a={a} couleurHorsPlaces={couleurHorsPlaces} />
+            ))}
 
           {ligne.sorte === 'fonction' &&
             ligne.cellules.map((a, j) => (
@@ -321,7 +373,11 @@ function BlocEvenement({ ev, mode, actions }) {
             ))}
 
           {ligne.sorte === 'consigne' && (
-            <td colSpan={4} className="tp-consigne">
+            <td
+              colSpan={4}
+              className="tp-consigne"
+              style={couleurHorsPlaces ? { background: couleurHorsPlaces } : {}}
+            >
               <div className="tp-txt long">{ev.consignes}</div>
             </td>
           )}
