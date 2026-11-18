@@ -1,0 +1,184 @@
+/* ===== Résumé des équipes sur la carte ===== */
+.ce-equipes {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed #d5dbe5;
+}
+
+.ligne-equipe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 5px 0;
+}
+
+.nom-equipe {
+  font-weight: 700;
+  color: var(--bleu);
+  min-width: 82px;
+}
+
+.personne {
+  background: #eef3fb;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.personne small {
+  color: var(--rouge);
+  font-weight: 700;
+}
+
+.personne.mineur {
+  outline: 2px solid var(--orange);
+}
+
+.presence-EXCUSE {
+  background: #f1f1f1;
+  color: #888;
+  text-decoration: line-through;
+}
+
+.presence-ABSENT {
+  background: #fde2e2;
+  color: #a00;
+  text-decoration: line-through;
+}
+
+.presence-EN_ATTENTE {
+  background: #fff1cc;
+}
+
+.verif {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 20px;
+}
+
+.verif.ok {
+  background: #dff3e3;
+  color: #1e7a32;
+}
+
+.verif.ko {
+  background: #fde2e2;
+  color: #b00020;
+}
+
+.fonctions {
+  font-size: 0.9rem;
+  margin-top: 6px;
+}
+
+.fonctions span {
+  margin-right: 14px;
+  white-space: nowrap;
+}
+
+/* ===== Fenêtre des inscriptions ===== */
+.fenetre.tres-large {
+  max-width: 1050px;
+}
+
+.zone-ajout {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  background: #f6f8fb;
+  padding: 12px;
+  border-radius: 10px;
+}
+
+.zone-ajout .champ {
+  flex: 1;
+  min-width: 220px;
+}
+
+.zone-ajout .champ.petit {
+  flex: 0 0 140px;
+  min-width: 140px;
+}
+
+.resultats {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.resultat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: white;
+  border: 1px solid #dfe4ec;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  font-size: 0.95rem;
+}
+
+.resultat:hover {
+  background: #eef3fb;
+}
+
+.groupe-inscription {
+  border: 1px solid #e3e8f0;
+  border-radius: 10px;
+  margin-top: 14px;
+  overflow: hidden;
+}
+
+.groupe-entete {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  background: #e9eef7;
+  padding: 8px 12px;
+  font-weight: 700;
+  color: var(--bleu);
+}
+
+.ligne-inscription {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 0.8fr 1.4fr 1.1fr auto;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid #eee;
+  align-items: center;
+}
+
+.ligne-inscription select,
+.ligne-inscription input {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  font-family: inherit;
+}
+
+.titres-colonnes {
+  font-size: 0.8rem;
+  color: #666;
+  font-weight: 700;
+  border-top: none;
+  padding-bottom: 0;
+}
+
+@media (max-width: 800px) {
+  .ligne-inscription {
+    grid-template-columns: 1fr 1fr;
+  }
+  .titres-colonnes {
+    display: none;
+  }
+}
