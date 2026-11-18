@@ -24,7 +24,9 @@ const SYMBOLES = { EN_ATTENTE: ' ?', EXCUSE: ' *', ABSENT: ' €' };
 
 // ---------- Outils ----------
 
+// Membre : "Thibault J" — Renfort extérieur : "FFSS 89"
 function nomExcel(a) {
+  if (a.externe) return a.externe;
   return `${a.prenom} ${(a.nom || '').charAt(0).toUpperCase()}`;
 }
 
@@ -74,6 +76,7 @@ function appliquerPlaces(lignes, nbPlaces, largeur) {
 
 function classePresence(a) {
   let c = '';
+  if (a.externe) c += ' tp-externe';
   if (a.statut_presence === 'EN_ATTENTE') c += ' tp-attente';
   if (a.statut_presence === 'EXCUSE') c += ' tp-excuse';
   if (a.statut_presence === 'ABSENT') c += ' tp-absent';
@@ -378,9 +381,10 @@ function BlocFormation({ ev, mode, actions }) {
             ligne.cellules.map((c, j) => {
               if (typeof c === 'string') return <CelluleVide key={j} sorte={c} />;
               if (c.texte) return <td key={j} className="tp-participant">{c.texte}</td>;
+              const n = niveau(c.a);
               return (
                 <td key={j} className={'tp-participant' + classePresence(c.a)}>
-                  {nomExcel(c.a)} <small>({niveau(c.a)})</small>
+                  {nomExcel(c.a)} {n && <small>({n})</small>}
                   <b className="tp-symbole">{SYMBOLES[c.a.statut_presence] || ''}</b>
                 </td>
               );
