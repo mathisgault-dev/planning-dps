@@ -356,3 +356,15 @@ button.tp-coche {
   padding: 20px !important;
   color: #777;
 }
+
+/* Mission préfecture : case blanche du mois (drapeau bleu / blanc / rouge) */
+.tp-mois-blanc {
+  background: #ffffff;
+  color: #000;
+  border: 1px solid #999;
+  padding: 0 4px;
+}
+
+.tp-prefecture {
+  font-weight: 700;
+}
