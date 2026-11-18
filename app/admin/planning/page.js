@@ -30,6 +30,7 @@ const EVENEMENT_VIDE = {
   infos: '',
   consignes: '',
   statut: 'EN_ATTENTE',
+  hors_departement: false,
   convocation_envoyee: false,
   message_rdv: false,
   vehicules: [],
@@ -136,6 +137,7 @@ export default function Planning() {
       infos: ev.infos || '',
       consignes: ev.consignes || '',
       statut: copie ? 'EN_ATTENTE' : ev.statut,
+      hors_departement: !!ev.hors_departement,
       convocation_envoyee: copie ? false : ev.convocation_envoyee,
       message_rdv: copie ? false : ev.message_rdv,
       vehicules: ev.planning_evenement_vehicules.map((x) => x.vehicule_id),
@@ -180,6 +182,7 @@ export default function Planning() {
       infos: f.infos.trim() || null,
       consignes: f.consignes.trim() || null,
       statut: f.statut,
+      hors_departement: f.hors_departement,
       convocation_envoyee: f.convocation_envoyee,
       message_rdv: f.message_rdv,
     };
@@ -330,6 +333,19 @@ export default function Planning() {
                     <option key={s.code} value={s.code}>{s.nom}</option>
                   ))}
                 </select>
+              </div>
+
+              <div className="champ pleine-largeur">
+                <div className="cases">
+                  <label style={{ background: '#ffc000', padding: '4px 10px', borderRadius: 6 }}>
+                    <input
+                      type="checkbox"
+                      checked={formulaire.hors_departement}
+                      onChange={(e) => changer('hors_departement', e.target.checked)}
+                    />
+                    DPS hors département
+                  </label>
+                </div>
               </div>
 
               <div className="champ pleine-largeur">
