@@ -55,26 +55,23 @@ function placerEquipe(liste) {
 }
 
 /*
-  Places : avec nb_places = 6, on ajoute des lignes jusqu'à avoir au moins 6 cases,
-  les cases libres sont grises ('gris') et celles au-delà des places sont jaunes ('jaune').
-  Sans nb_places, toutes les cases vides sont grises.
+  Places remplies PAR COLONNES.
+  Ex : 6 places sur 2 lignes -> colonnes 1, 2 et 3 = places (grises si libres),
+       colonne 4 = jaune.
+  Sans nb_places : toutes les cases vides sont grises.
 */
 function appliquerPlaces(lignes, nbPlaces, largeur) {
-  const nbPersonnes = lignes.flat().filter((c) => c && typeof c === 'object').length;
-
-  if (nbPlaces != null) {
-    while (lignes.length * largeur < nbPlaces) lignes.push(completer([], largeur));
+  if (nbPlaces == null) {
+    return lignes.map((ligne) => ligne.map((c) => c || 'gris'));
   }
 
-  let libres = nbPlaces != null ? Math.max(0, nbPlaces - nbPersonnes) : Infinity;
-  return lignes.map((ligne) =>
-    ligne.map((c) => {
+  const nbLignes = Math.max(lignes.length, Math.ceil(nbPlaces / largeur));
+  while (lignes.length < nbLignes) lignes.push(completer([], largeur));
+
+  return lignes.map((ligne, r) =>
+    ligne.map((c, col) => {
       if (c) return c;
-      if (libres > 0) {
-        libres--;
-        return 'gris';
-      }
-      return 'jaune';
+      return col * nbLignes + r < nbPlaces ? 'gris' : 'jaune';
     })
   );
 }
@@ -87,9 +84,13 @@ function classePresence(a) {
   return c;
 }
 
-function nbPresents(ev) {
+// Personnes qui prennent une place : pas les "fonctions seules" (Resp. Dispositif hors équipe…)
+// ni les excusés / absents
+function nbOccupees(ev) {
   return (ev.affectations || []).filter(
-    (a) => a.statut_presence === 'INSCRIT' || a.statut_presence === 'EN_ATTENTE'
+    (a) =>
+      (a.equipe || !a.fonction) &&
+      (a.statut_presence === 'INSCRIT' || a.statut_presence === 'EN_ATTENTE')
   ).length;
 }
 
@@ -97,8 +98,8 @@ function alertesEquipes(ev) {
   if (ev.statut === 'ANNULE') return [];
   const alertes = [];
 
-  if (ev.nb_places != null && nbPresents(ev) > ev.nb_places) {
-    alertes.push(`${nbPresents(ev)} inscrits pour ${ev.nb_places} places`);
+  if (ev.nb_places != null && nbOccupees(ev) > ev.nb_places) {
+    alertes.push(`${nbOccupees(ev)} inscrits pour ${ev.nb_places} places`);
   }
 
   if (ev.type !== 'FORMATION') {
@@ -147,7 +148,7 @@ function CelluleCase({ ev, champ, mode, actions, rowSpan }) {
 function CelluleDivers({ ev, mode, actions, rowSpan }) {
   const s = STATUT_EXCEL[ev.statut] || STATUT_EXCEL.EN_ATTENTE;
   const alertes = mode === 'admin' ? alertesEquipes(ev) : [];
-  const compteur = ev.nb_places != null ? `${nbPresents(ev)}/${ev.nb_places}` : nbPresents(ev);
+  const compteur = ev.nb_places != null ? `${nbOccupees(ev)}/${ev.nb_places}` : nbOccupees(ev);
 
   return (
     <td rowSpan={rowSpan} className="tp-statut" style={{ background: s.fond, color: s.couleur }}>
@@ -163,10 +164,12 @@ function CelluleDivers({ ev, mode, actions, rowSpan }) {
 
       {mode === 'admin' && (
         <div className="tp-actions">
-          <button type="button" onClick={() => actions.inscriptions(ev)}>👥 Inscrits ({compteur})</button>
-          <button type="button" onClick={() => actions.modifier(ev)}>Modifier</button>
-          <button type="button" onClick={() => actions.dupliquer(ev)}>Dupliquer</button>
-          <button type="button" onClick={() => actions.supprimer(ev)}>Supprimer</button>
+          <button type="button" onClick={() => actions.inscriptions(ev)} title="Inscriptions">
+            👥 {compteur}
+          </button>
+          <button type="button" onClick={() => actions.modifier(ev)} title="Modifier">✏️</button>
+          <button type="button" onClick={() => actions.dupliquer(ev)} title="Dupliquer">⧉</button>
+          <button type="button" onClick={() => actions.supprimer(ev)} title="Supprimer">🗑️</button>
         </div>
       )}
     </td>
@@ -176,9 +179,11 @@ function CelluleDivers({ ev, mode, actions, rowSpan }) {
 function CelluleVehicules({ ev, rowSpan }) {
   return (
     <td rowSpan={rowSpan} className="tp-vehicules">
-      {(ev.vehicules || []).map((v) => (
-        <div key={v}>{v}</div>
-      ))}
+      <div className="tp-vehicules-grille">
+        {(ev.vehicules || []).map((v) => (
+          <span key={v}>{v}</span>
+        ))}
+      </div>
     </td>
   );
 }
@@ -196,14 +201,18 @@ function BlocEvenement({ ev, mode, actions }) {
     const places = numero === 0 ? liste : placerEquipe(liste);
     for (const morceau of decouper(places, 4)) lignesEquipes.push(completer(morceau, 4));
   }
+
+  const morceauxFonctions = decouper(affs.filter((a) => a.fonction), 2);
+
+  // Au moins 2 lignes en tout (1 si la bande des consignes est présente)
+  const minimum = ev.consignes ? 1 : 2;
+  while (lignesEquipes.length + morceauxFonctions.length < minimum) {
+    lignesEquipes.push(completer([], 4));
+  }
   lignesEquipes = appliquerPlaces(lignesEquipes, ev.nb_places, 4);
 
   const lignes = lignesEquipes.map((cellules) => ({ sorte: 'equipe', cellules }));
-  for (const morceau of decouper(affs.filter((a) => a.fonction), 2)) {
-    lignes.push({ sorte: 'fonction', cellules: morceau });
-  }
-  const minimum = ev.consignes ? 1 : 2;
-  while (lignes.length < minimum) lignes.push({ sorte: 'equipe', cellules: ['gris', 'gris', 'gris', 'gris'] });
+  for (const morceau of morceauxFonctions) lignes.push({ sorte: 'fonction', cellules: morceau });
   if (ev.consignes) lignes.push({ sorte: 'consigne' });
 
   const R = lignes.length;
@@ -317,11 +326,12 @@ function BlocFormation({ ev, mode, actions }) {
   // 5 cases par ligne
   const cellules = [...stagiaires.map((a) => ({ a })), ...externes.map((texte) => ({ texte }))];
   let grille = decouper(cellules, 5).map((l) => completer(l, 5));
+
+  const minimum = ev.consignes ? 1 : 2;
+  while (grille.length < minimum) grille.push(completer([], 5));
   grille = appliquerPlaces(grille, ev.nb_places, 5);
 
   const lignes = grille.map((cellules) => ({ sorte: 'participants', cellules }));
-  const minimum = ev.consignes ? 1 : 2;
-  while (lignes.length < minimum) lignes.push({ sorte: 'participants', cellules: ['gris', 'gris', 'gris', 'gris', 'gris'] });
   if (ev.consignes) lignes.push({ sorte: 'consigne' });
 
   const R = lignes.length;
@@ -411,11 +421,6 @@ function BlocFormation({ ev, mode, actions }) {
 
 // ---------- Tableau complet ----------
 
-/*
-  evenements : [{ ...événement, nb_places, consignes, vehicules: ['VPSP 13'],
-                 affectations: [{ prenom, nom, role, fonction, equipe, statut_presence, mineur, moi }] }]
-  mode : 'admin' (boutons + cases cliquables) ou 'lecture'
-*/
 export default function TableauPlanning({ titre, evenements, mode = 'lecture', actions = {} }) {
   return (
     <div className="tp-zone">
