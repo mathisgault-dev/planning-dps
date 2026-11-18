@@ -7,12 +7,6 @@ import './tableau-planning.css';
 
 const NB_COLONNES = 13;
 
-const LARGEURS = [
-  '92px', '170px', '140px', '115px',
-  '118px', '118px', '118px', '118px',
-  '115px', '250px', '58px', '58px', '150px',
-];
-
 const ENTETES = [
   'DATES', 'MANIFESTATIONS', 'LIEUX', 'HORAIRES',
   "CHEF D'EQUIPE", 'CONDUCTEUR', 'EQUIPIER', 'EQUIPIER',
@@ -60,6 +54,31 @@ function placerEquipe(liste) {
   return [chef, condu, ...reste];
 }
 
+/*
+  Places : avec nb_places = 6, on ajoute des lignes jusqu'à avoir au moins 6 cases,
+  les cases libres sont grises ('gris') et celles au-delà des places sont jaunes ('jaune').
+  Sans nb_places, toutes les cases vides sont grises.
+*/
+function appliquerPlaces(lignes, nbPlaces, largeur) {
+  const nbPersonnes = lignes.flat().filter((c) => c && typeof c === 'object').length;
+
+  if (nbPlaces != null) {
+    while (lignes.length * largeur < nbPlaces) lignes.push(completer([], largeur));
+  }
+
+  let libres = nbPlaces != null ? Math.max(0, nbPlaces - nbPersonnes) : Infinity;
+  return lignes.map((ligne) =>
+    ligne.map((c) => {
+      if (c) return c;
+      if (libres > 0) {
+        libres--;
+        return 'gris';
+      }
+      return 'jaune';
+    })
+  );
+}
+
 function classePresence(a) {
   let c = '';
   if (a.statut_presence === 'EN_ATTENTE') c += ' tp-attente';
@@ -68,22 +87,41 @@ function classePresence(a) {
   return c;
 }
 
+function nbPresents(ev) {
+  return (ev.affectations || []).filter(
+    (a) => a.statut_presence === 'INSCRIT' || a.statut_presence === 'EN_ATTENTE'
+  ).length;
+}
+
 function alertesEquipes(ev) {
   if (ev.statut === 'ANNULE') return [];
-  const avecEquipe = (ev.affectations || []).filter((a) => a.equipe);
-  return grouperParEquipe(avecEquipe, (a) => a)
-    .map(([numero, liste]) => [numero, verifierEquipe(liste)])
-    .filter(([, verif]) => !verif.ok)
-    .map(([numero, verif]) => `Éq. ${numero} : ${verif.problemes.join(', ')}`);
+  const alertes = [];
+
+  if (ev.nb_places != null && nbPresents(ev) > ev.nb_places) {
+    alertes.push(`${nbPresents(ev)} inscrits pour ${ev.nb_places} places`);
+  }
+
+  if (ev.type !== 'FORMATION') {
+    const avecEquipe = (ev.affectations || []).filter((a) => a.equipe);
+    grouperParEquipe(avecEquipe, (a) => a).forEach(([numero, liste]) => {
+      const verif = verifierEquipe(liste);
+      if (!verif.ok) alertes.push(`Éq. ${numero} : ${verif.problemes.join(', ')}`);
+    });
+  }
+  return alertes;
 }
 
 // ---------- Cellules communes ----------
 
-function CellulePersonne({ a, colSpan }) {
-  if (!a) return <td className="tp-vide" colSpan={colSpan} />;
+function CelluleVide({ sorte }) {
+  return <td className={sorte === 'jaune' ? 'tp-hors-places' : 'tp-vide'} />;
+}
+
+function CellulePersonne({ a }) {
+  if (!a || typeof a === 'string') return <CelluleVide sorte={a} />;
   const role = infoRole(a.role);
   return (
-    <td className={'tp-personne' + classePresence(a)} colSpan={colSpan}>
+    <td className={'tp-personne' + classePresence(a)}>
       {nomExcel(a)} {role.court && <small>({role.court})</small>}
       <b>{SYMBOLES[a.statut_presence] || ''}</b>
     </td>
@@ -109,7 +147,7 @@ function CelluleCase({ ev, champ, mode, actions, rowSpan }) {
 function CelluleDivers({ ev, mode, actions, rowSpan }) {
   const s = STATUT_EXCEL[ev.statut] || STATUT_EXCEL.EN_ATTENTE;
   const alertes = mode === 'admin' ? alertesEquipes(ev) : [];
-  const nb = (ev.affectations || []).length;
+  const compteur = ev.nb_places != null ? `${nbPresents(ev)}/${ev.nb_places}` : nbPresents(ev);
 
   return (
     <td rowSpan={rowSpan} className="tp-statut" style={{ background: s.fond, color: s.couleur }}>
@@ -125,7 +163,7 @@ function CelluleDivers({ ev, mode, actions, rowSpan }) {
 
       {mode === 'admin' && (
         <div className="tp-actions">
-          <button type="button" onClick={() => actions.inscriptions(ev)}>👥 Inscrits ({nb})</button>
+          <button type="button" onClick={() => actions.inscriptions(ev)}>👥 Inscrits ({compteur})</button>
           <button type="button" onClick={() => actions.modifier(ev)}>Modifier</button>
           <button type="button" onClick={() => actions.dupliquer(ev)}>Dupliquer</button>
           <button type="button" onClick={() => actions.supprimer(ev)}>Supprimer</button>
@@ -151,19 +189,22 @@ function BlocEvenement({ ev, mode, actions }) {
   const type = infoType(ev.type);
   const affs = ev.affectations || [];
 
-  // Lignes d'équipes (les personnes "hors équipe" qui ont une fonction vont dans les lignes fonctions)
+  // Lignes d'équipes (4 cases par ligne)
   const pourEquipes = affs.filter((a) => a.equipe || !a.fonction);
-  const lignes = [];
+  let lignesEquipes = [];
   for (const [numero, liste] of grouperParEquipe(pourEquipes, (a) => a)) {
     const places = numero === 0 ? liste : placerEquipe(liste);
-    for (const morceau of decouper(places, 4)) {
-      lignes.push({ sorte: 'equipe', cellules: completer(morceau, 4) });
-    }
+    for (const morceau of decouper(places, 4)) lignesEquipes.push(completer(morceau, 4));
   }
+  lignesEquipes = appliquerPlaces(lignesEquipes, ev.nb_places, 4);
+
+  const lignes = lignesEquipes.map((cellules) => ({ sorte: 'equipe', cellules }));
   for (const morceau of decouper(affs.filter((a) => a.fonction), 2)) {
     lignes.push({ sorte: 'fonction', cellules: morceau });
   }
-  while (lignes.length < 2) lignes.push({ sorte: 'equipe', cellules: [null, null, null, null] });
+  const minimum = ev.consignes ? 1 : 2;
+  while (lignes.length < minimum) lignes.push({ sorte: 'equipe', cellules: ['gris', 'gris', 'gris', 'gris'] });
+  if (ev.consignes) lignes.push({ sorte: 'consigne' });
 
   const R = lignes.length;
   const [aaaa, mm, jj] = ev.date_debut.split('-');
@@ -191,7 +232,7 @@ function BlocEvenement({ ev, mode, actions }) {
 
           {i === 0 && (
             <td className="tp-manif" style={{ background: type.fond, color: type.texte }}>
-              {ev.titre}
+              <div className="tp-txt court">{ev.titre}</div>
             </td>
           )}
           {i === 0 && (
@@ -201,9 +242,11 @@ function BlocEvenement({ ev, mode, actions }) {
           )}
           {i === 1 && (
             <td colSpan={2} rowSpan={R - 1} className="tp-sous-titre">
-              {ev.lieu_precis && <div className="tp-lieu-precis">{ev.lieu_precis}</div>}
-              {ev.participants_externes && <div className="tp-externes">{ev.participants_externes}</div>}
-              {ev.tenue && <div className="tp-tenue">(Tenue : {ev.tenue})</div>}
+              <div className="tp-txt moyen">
+                {ev.lieu_precis && <div className="tp-lieu-precis">{ev.lieu_precis}</div>}
+                {ev.participants_externes && <div className="tp-externes">{ev.participants_externes}</div>}
+                {ev.tenue && <div className="tp-tenue">(Tenue : {ev.tenue})</div>}
+              </div>
             </td>
           )}
 
@@ -213,23 +256,31 @@ function BlocEvenement({ ev, mode, actions }) {
             </td>
           )}
 
-          {ligne.sorte === 'equipe'
-            ? ligne.cellules.map((a, j) => <CellulePersonne key={j} a={a} />)
-            : ligne.cellules.map((a, j) => (
-                <td
-                  key={j}
-                  colSpan={ligne.cellules.length === 1 ? 4 : 2}
-                  className={'tp-fonction' + classePresence(a)}
-                >
-                  {a.fonction} : <b>{nomExcel(a)}</b>
-                  <b>{SYMBOLES[a.statut_presence] || ''}</b>
-                </td>
-              ))}
+          {ligne.sorte === 'equipe' &&
+            ligne.cellules.map((a, j) => <CellulePersonne key={j} a={a} />)}
+
+          {ligne.sorte === 'fonction' &&
+            ligne.cellules.map((a, j) => (
+              <td
+                key={j}
+                colSpan={ligne.cellules.length === 1 ? 4 : 2}
+                className={'tp-fonction' + classePresence(a)}
+              >
+                {a.fonction} : <b>{nomExcel(a)}</b>
+                <b>{SYMBOLES[a.statut_presence] || ''}</b>
+              </td>
+            ))}
+
+          {ligne.sorte === 'consigne' && (
+            <td colSpan={4} className="tp-consigne">
+              <div className="tp-txt long">{ev.consignes}</div>
+            </td>
+          )}
 
           {i === 0 && <CelluleVehicules ev={ev} rowSpan={R} />}
           {i === 0 && (
             <td rowSpan={R} className="tp-infos">
-              {ev.infos}
+              <div className="tp-txt moyen" style={{ margin: 0 }}>{ev.infos}</div>
             </td>
           )}
           {i === 0 && <CelluleCase ev={ev} champ="message_rdv" mode={mode} actions={actions} rowSpan={R} />}
@@ -248,7 +299,7 @@ function BlocEvenement({ ev, mode, actions }) {
 function datesFormation(ev) {
   if (!ev.date_fin) {
     const [aaaa, mm, jj] = ev.date_debut.split('-');
-    return `${jourSemaine(ev.date_debut)}\n\n${jj} ${mm} ${aaaa}`;
+    return `${jourSemaine(ev.date_debut)}\n${jj} ${mm} ${aaaa}`;
   }
   return `Du ${jourSemaine(ev.date_debut)} ${dateCourte(ev.date_debut)}\nau ${jourSemaine(ev.date_fin)} ${dateCourte(ev.date_fin)}`;
 }
@@ -263,9 +314,15 @@ function BlocFormation({ ev, mode, actions }) {
     .map((t) => t.trim())
     .filter(Boolean);
 
+  // 5 cases par ligne
   const cellules = [...stagiaires.map((a) => ({ a })), ...externes.map((texte) => ({ texte }))];
-  const lignes = decouper(cellules, 5).map((l) => completer(l, 5));
-  while (lignes.length < 2) lignes.push([null, null, null, null, null]);
+  let grille = decouper(cellules, 5).map((l) => completer(l, 5));
+  grille = appliquerPlaces(grille, ev.nb_places, 5);
+
+  const lignes = grille.map((cellules) => ({ sorte: 'participants', cellules }));
+  const minimum = ev.consignes ? 1 : 2;
+  while (lignes.length < minimum) lignes.push({ sorte: 'participants', cellules: ['gris', 'gris', 'gris', 'gris', 'gris'] });
+  if (ev.consignes) lignes.push({ sorte: 'consigne' });
 
   const R = lignes.length;
   const classeLigne = ev.statut === 'ANNULE' ? 'tp-annule' : '';
@@ -293,8 +350,10 @@ function BlocFormation({ ev, mode, actions }) {
         <tr key={i} className={classeLigne}>
           {i === 0 && (
             <td rowSpan={R} className="tp-f-lieu">
-              <b>{ev.lieu}</b>
-              {ev.lieu_precis && <div className="tp-lieu-precis">{ev.lieu_precis}</div>}
+              <div className="tp-txt court">
+                <b>{ev.lieu}</b>
+                {ev.lieu_precis && <div className="tp-lieu-precis">{ev.lieu_precis}</div>}
+              </div>
             </td>
           )}
           {i === 0 && (
@@ -304,30 +363,39 @@ function BlocFormation({ ev, mode, actions }) {
           )}
           {i === 0 && (
             <td rowSpan={R} className="tp-f-dates" style={ev.statut === 'ANNULE' ? { background: '#ff0000' } : {}}>
-              {datesFormation(ev)}
+              <div className="tp-txt">{datesFormation(ev)}</div>
             </td>
           )}
 
-          {ligne.map((c, j) => {
-            if (!c) return <td key={j} className="tp-vide" />;
-            if (c.texte) return <td key={j} className="tp-participant">{c.texte}</td>;
-            return (
-              <td key={j} className={'tp-participant' + classePresence(c.a)}>
-                {nomExcel(c.a)} <small>({niveau(c.a)})</small>
-                <b>{SYMBOLES[c.a.statut_presence] || ''}</b>
-              </td>
-            );
-          })}
+          {ligne.sorte === 'participants' &&
+            ligne.cellules.map((c, j) => {
+              if (typeof c === 'string') return <CelluleVide key={j} sorte={c} />;
+              if (c.texte) return <td key={j} className="tp-participant">{c.texte}</td>;
+              return (
+                <td key={j} className={'tp-participant' + classePresence(c.a)}>
+                  {nomExcel(c.a)} <small>({niveau(c.a)})</small>
+                  <b>{SYMBOLES[c.a.statut_presence] || ''}</b>
+                </td>
+              );
+            })}
+
+          {ligne.sorte === 'consigne' && (
+            <td colSpan={5} className="tp-consigne">
+              <div className="tp-txt long">{ev.consignes}</div>
+            </td>
+          )}
 
           {i === 0 && <CelluleVehicules ev={ev} rowSpan={R} />}
           {i === 0 && (
             <td rowSpan={R} className="tp-formateurs">
-              {formateurs.length > 0 && (
-                <div>Encadrement = {formateurs.map(nomExcel).join(' - ')}</div>
-              )}
-              {ev.tenue && <div className="tp-tenue">(Tenue : {ev.tenue})</div>}
-              {ev.infos && <div className="tp-f-infos">{ev.infos}</div>}
-              {stagiaires.length > 0 && <div className="tp-f-legende">(1) = PSE1 - (2) = PSE2</div>}
+              <div className="tp-txt moyen" style={{ margin: 0 }}>
+                {formateurs.length > 0 && (
+                  <div>Encadrement = {formateurs.map(nomExcel).join(' - ')}</div>
+                )}
+                {ev.tenue && <div className="tp-tenue">(Tenue : {ev.tenue})</div>}
+                {ev.infos && <div className="tp-f-infos">{ev.infos}</div>}
+                {stagiaires.length > 0 && <div className="tp-f-legende">(1) = PSE1 - (2) = PSE2</div>}
+              </div>
             </td>
           )}
           {i === 0 && <CelluleCase ev={ev} champ="message_rdv" mode={mode} actions={actions} rowSpan={R} />}
@@ -344,8 +412,8 @@ function BlocFormation({ ev, mode, actions }) {
 // ---------- Tableau complet ----------
 
 /*
-  evenements : [{ ...événement, vehicules: ['VPSP 13'], affectations: [{ prenom, nom, role,
-                 fonction, equipe, statut_presence, mineur, moi }] }]
+  evenements : [{ ...événement, nb_places, consignes, vehicules: ['VPSP 13'],
+                 affectations: [{ prenom, nom, role, fonction, equipe, statut_presence, mineur, moi }] }]
   mode : 'admin' (boutons + cases cliquables) ou 'lecture'
 */
 export default function TableauPlanning({ titre, evenements, mode = 'lecture', actions = {} }) {
@@ -353,11 +421,6 @@ export default function TableauPlanning({ titre, evenements, mode = 'lecture', a
     <div className="tp-zone">
       <div className="tp-conteneur">
         <table className="tp">
-          <colgroup>
-            {LARGEURS.map((l, i) => (
-              <col key={i} style={{ width: l }} />
-            ))}
-          </colgroup>
           <tbody>
             {titre && (
               <tr className="tp-titre-mois">
@@ -395,7 +458,9 @@ export default function TableauPlanning({ titre, evenements, mode = 'lecture', a
               <td colSpan={NB_COLONNES} />
             </tr>
             <tr className="tp-regle">
-              <td colSpan={NB_COLONNES}>{REGLE}</td>
+              <td colSpan={NB_COLONNES}>
+                <div className="tp-txt regle">{REGLE}</div>
+              </td>
             </tr>
           </tbody>
         </table>
