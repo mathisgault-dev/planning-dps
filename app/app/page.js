@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { MOIS, infoType, infoStatut, periodeTexte, horairesTexte } from '../../lib/planning';
-import { infoRole, infoPresence, nomCourt, grouperParEquipe } from '../../lib/affectations';
+import { MOIS } from '../../lib/planning';
+import TableauPlanning from '../../components/TableauPlanning';
 import './appli.css';
 
 export default function AppliSecouristes() {
@@ -16,7 +16,6 @@ export default function AppliSecouristes() {
   const [prenom, setPrenom] = useState('');
   const [chargementListe, setChargementListe] = useState(false);
 
-  // formulaire de connexion
   const [code, setCode] = useState('');
   const [telephone, setTelephone] = useState('');
   const [erreur, setErreur] = useState('');
@@ -94,12 +93,26 @@ export default function AppliSecouristes() {
     }
   }
 
-  // ----- Écran de chargement -----
+  // "Mes postes" : un tableau par mois
+  function grouperParMois(liste) {
+    const groupes = [];
+    for (const ev of liste) {
+      const [a, m] = ev.date_debut.split('-').map(Number);
+      const titre = `${MOIS[m - 1]} ${a}`;
+      let groupe = groupes.find((g) => g.titre === titre);
+      if (!groupe) {
+        groupe = { titre, liste: [] };
+        groupes.push(groupe);
+      }
+      groupe.liste.push(ev);
+    }
+    return groupes;
+  }
+
   if (etat === 'chargement') {
     return <div className="appli-connexion">Chargement…</div>;
   }
 
-  // ----- Écran de connexion -----
   if (etat === 'connexion') {
     return (
       <div className="appli-connexion">
@@ -139,9 +152,8 @@ export default function AppliSecouristes() {
     );
   }
 
-  // ----- Planning -----
   return (
-    <div className="appli">
+    <div className="appli" style={{ maxWidth: 'none' }}>
       <header className="appli-entete">
         <div>
           <strong>Planning FFSS 41</strong>
@@ -167,7 +179,7 @@ export default function AppliSecouristes() {
         </div>
       )}
 
-      <div className="appli-liste">
+      <div style={{ padding: '8px' }}>
         {chargementListe && evenements.length === 0 ? (
           <div className="appli-vide">Chargement…</div>
         ) : evenements.length === 0 ? (
@@ -177,92 +189,21 @@ export default function AppliSecouristes() {
               : `Aucun événement en ${MOIS[mois].toLowerCase()} ${annee}.`}
           </div>
         ) : (
-          evenements.map((ev) => <CarteEvenement key={ev.id} ev={ev} />)
+          <>
+            <p style={{ textAlign: 'center', color: '#777', fontSize: '0.85rem', margin: '4px 0 10px' }}>
+              ↔ Fais glisser le tableau sur le côté · ton nom est surligné en vert
+            </p>
+
+            {vue === 'tout' ? (
+              <TableauPlanning titre={MOIS[mois]} evenements={evenements} mode="lecture" />
+            ) : (
+              grouperParMois(evenements).map((g) => (
+                <TableauPlanning key={g.titre} titre={g.titre} evenements={g.liste} mode="lecture" />
+              ))
+            )}
+          </>
         )}
       </div>
-    </div>
-  );
-}
-
-function CarteEvenement({ ev }) {
-  const type = infoType(ev.type);
-  const statut = infoStatut(ev.statut);
-  const horaires = horairesTexte(ev);
-  const moi = ev.affectations.find((a) => a.moi);
-  const groupes = grouperParEquipe(ev.affectations, (a) => a);
-  const avecFonction = ev.affectations.filter((a) => a.fonction);
-
-  let classe = 'appli-ev';
-  if (ev.statut === 'ANNULE') classe += ' annule';
-  if (moi) classe += ' inscrit';
-
-  return (
-    <div className={classe} style={{ borderLeftColor: type.couleur }}>
-      <div className="appli-haut">
-        <span className="appli-date">{periodeTexte(ev)}</span>
-        <span className="appli-statut" style={{ background: statut.couleur }}>{statut.nom}</span>
-      </div>
-
-      <div className="appli-titre">
-        <span className="badge" style={{ background: type.couleur }}>{type.nom}</span> {ev.titre}
-      </div>
-
-      {moi && (
-        <div className="appli-moi">
-          ✅ Tu es inscrit
-          {moi.equipe ? ` · Équipe ${moi.equipe}` : ''}
-          {' · '}{infoRole(moi.role).nom}
-          {moi.fonction ? ` · ${moi.fonction}` : ''}
-          {moi.statut_presence !== 'INSCRIT' ? ` · ${infoPresence(moi.statut_presence).nom}` : ''}
-        </div>
-      )}
-
-      <div className="appli-details">
-        {(ev.lieu || ev.lieu_precis) && (
-          <div>📍 {[ev.lieu, ev.lieu_precis].filter(Boolean).join(' — ')}</div>
-        )}
-        {horaires && <div>🕒 {horaires}</div>}
-        {ev.vehicules.length > 0 && <div>🚑 {ev.vehicules.join(' · ')}</div>}
-        {ev.tenue && <div>👕 Tenue : {ev.tenue}</div>}
-        {ev.participants_externes && <div>👥 {ev.participants_externes}</div>}
-        {ev.infos && <div className="appli-infos">{ev.infos}</div>}
-      </div>
-
-      {ev.affectations.length > 0 && (
-        <details className="appli-equipes" open={!!moi}>
-          <summary>Voir les équipes ({ev.affectations.length})</summary>
-
-          {groupes.map(([numero, liste]) => (
-            <div key={numero} className="appli-equipe">
-              <div className="appli-equipe-nom">{numero === 0 ? 'Hors équipe' : `Équipe ${numero}`}</div>
-              <div className="appli-personnes">
-                {liste.map((a, i) => {
-                  const role = infoRole(a.role);
-                  return (
-                    <span
-                      key={i}
-                      className={'appli-personne ' + a.statut_presence + (a.moi ? ' moi' : '')}
-                    >
-                      {nomCourt(a)} {role.court && <small>({role.court})</small>}
-                      {infoPresence(a.statut_presence).symbole}
-                    </span>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-
-          {avecFonction.length > 0 && (
-            <div className="appli-fonctions">
-              {avecFonction.map((a, i) => (
-                <div key={i}>
-                  <strong>{a.fonction} :</strong> {nomCourt(a)}
-                </div>
-              ))}
-            </div>
-          )}
-        </details>
-      )}
     </div>
   );
 }
