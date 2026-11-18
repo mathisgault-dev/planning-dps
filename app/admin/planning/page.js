@@ -6,25 +6,14 @@ import {
   TYPES_EVENEMENT,
   STATUTS,
   MOIS,
-  infoType,
-  infoStatut,
   dateIso,
   dernierJourDuMois,
-  jourSemaine,
   dateCourte,
-  horairesTexte,
 } from '../../../lib/planning';
-import {
-  infoRole,
-  infoPresence,
-  nomCourt,
-  grouperParEquipe,
-  verifierEquipe,
-} from '../../../lib/affectations';
+import TableauPlanning from '../../../components/TableauPlanning';
 import Inscriptions from './Inscriptions';
 import '../commun.css';
 import './planning.css';
-import './inscriptions.css';
 
 const EVENEMENT_VIDE = {
   type: 'DPS',
@@ -44,60 +33,26 @@ const EVENEMENT_VIDE = {
   vehicules: [],
 };
 
-// ----- Résumé des équipes affiché sur la carte -----
-function ResumeEquipes({ affectations }) {
-  if (!affectations || affectations.length === 0) return null;
-
-  const getMembre = (a) => a.planning_membres;
-  const groupes = grouperParEquipe(affectations, getMembre);
-  const avecFonction = affectations.filter((a) => a.fonction);
-
-  return (
-    <div className="ce-equipes">
-      {groupes.map(([numero, liste]) => {
-        const verif =
-          numero === 0
-            ? null
-            : verifierEquipe(liste.map((a) => ({ ...a, mineur: a.planning_membres?.mineur })));
-        return (
-          <div key={numero} className="ligne-equipe">
-            <span className="nom-equipe">{numero === 0 ? 'Hors équipe' : `Équipe ${numero}`}</span>
-            {liste.map((a) => {
-              const role = infoRole(a.role);
-              const presence = infoPresence(a.statut_presence);
-              return (
-                <span
-                  key={a.id}
-                  className={
-                    'personne presence-' + a.statut_presence +
-                    (a.planning_membres?.mineur ? ' mineur' : '')
-                  }
-                >
-                  {nomCourt(a.planning_membres)} {role.court && <small>({role.court})</small>}
-                  {presence.symbole}
-                </span>
-              );
-            })}
-            {verif && (
-              <span className={'verif ' + (verif.ok ? 'ok' : 'ko')} title={verif.problemes.join(', ')}>
-                {verif.ok ? '✅' : '⚠️ ' + verif.problemes.join(', ')}
-              </span>
-            )}
-          </div>
-        );
-      })}
-
-      {avecFonction.length > 0 && (
-        <div className="fonctions">
-          {avecFonction.map((a) => (
-            <span key={a.id}>
-              <strong>{a.fonction} :</strong> {nomCourt(a.planning_membres)}
-            </span>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+// Met les données au format attendu par le tableau
+function normaliser(ev) {
+  return {
+    ...ev,
+    vehicules: ev.planning_evenement_vehicules
+      .map((x) => x.planning_vehicules?.nom)
+      .filter(Boolean)
+      .sort(),
+    affectations: ev.planning_affectations.map((a) => ({
+      id: a.id,
+      prenom: a.planning_membres?.prenom || '?',
+      nom: a.planning_membres?.nom || '',
+      role: a.role,
+      fonction: a.fonction,
+      equipe: a.equipe,
+      statut_presence: a.statut_presence,
+      mineur: !!a.planning_membres?.mineur,
+      moi: false,
+    })),
+  };
 }
 
 export default function Planning() {
@@ -118,7 +73,6 @@ export default function Planning() {
     setChargement(true);
     const debutMois = dateIso(annee, mois, 1);
     const finMois = dateIso(annee, mois, dernierJourDuMois(annee, mois));
-    // on cherche aussi depuis le mois précédent pour attraper les événements sur plusieurs jours
     const debutRecherche = dateIso(mois === 0 ? annee - 1 : annee, (mois + 11) % 12, 1);
 
     const { data, error } = await supabase
@@ -247,7 +201,6 @@ export default function Planning() {
       id = data.id;
     }
 
-    // Véhicules : on efface puis on remet la sélection
     await supabase.from('planning_evenement_vehicules').delete().eq('evenement_id', id);
     if (f.vehicules.length > 0) {
       await supabase
@@ -258,7 +211,6 @@ export default function Planning() {
     setEnregistrement(false);
     setFormulaire(null);
 
-    // On affiche le mois de l'événement enregistré
     const [a, m] = f.date_debut.split('-').map(Number);
     if (a === annee && m - 1 === mois) {
       charger();
@@ -268,7 +220,7 @@ export default function Planning() {
     }
   }
 
-  // ----- Actions rapides -----
+  // ----- Actions du tableau -----
 
   async function basculerCase(ev, champ) {
     const valeur = !ev[champ];
@@ -286,6 +238,14 @@ export default function Planning() {
     await supabase.from('planning_evenements').delete().eq('id', ev.id);
     charger();
   }
+
+  const actions = {
+    modifier: (ev) => ouvrirDepuis(ev, false),
+    dupliquer: (ev) => ouvrirDepuis(ev, true),
+    supprimer,
+    inscriptions: (ev) => setInscriptionsDe(ev),
+    basculerCase,
+  };
 
   // ----- Affichage -----
 
@@ -320,92 +280,13 @@ export default function Planning() {
 
       {chargement ? (
         <div className="tableau-conteneur"><div className="vide">Chargement…</div></div>
-      ) : evenements.length === 0 ? (
-        <div className="tableau-conteneur">
-          <div className="vide">Aucun événement en {MOIS[mois].toLowerCase()} {annee}.</div>
-        </div>
       ) : (
-        <div className="liste-evenements">
-          {evenements.map((ev) => {
-            const type = infoType(ev.type);
-            const statut = infoStatut(ev.statut);
-            const nomsVehicules = ev.planning_evenement_vehicules
-              .map((x) => x.planning_vehicules?.nom)
-              .filter(Boolean)
-              .sort();
-            const horaires = horairesTexte(ev);
-            const nbInscrits = ev.planning_affectations.length;
-
-            return (
-              <div
-                key={ev.id}
-                className={'carte-evenement' + (ev.statut === 'ANNULE' ? ' annule' : '')}
-                style={{ borderLeftColor: type.couleur }}
-              >
-                <div className="ce-date">
-                  <div className="ce-jour">{jourSemaine(ev.date_debut)}</div>
-                  <div className="ce-numero">{dateCourte(ev.date_debut)}</div>
-                  {ev.date_fin && (
-                    <div className="ce-fin">
-                      au {jourSemaine(ev.date_fin)} {dateCourte(ev.date_fin)}
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <div className="ce-titre-ligne">
-                    <span className="badge" style={{ background: type.couleur }}>{type.nom}</span>
-                    <strong className="ce-titre">{ev.titre}</strong>
-                  </div>
-
-                  <div className="ce-details">
-                    {(ev.lieu || ev.lieu_precis) && (
-                      <div>📍 {[ev.lieu, ev.lieu_precis].filter(Boolean).join(' — ')}</div>
-                    )}
-                    {horaires && <div>🕒 {horaires}</div>}
-                    {nomsVehicules.length > 0 && <div>🚑 {nomsVehicules.join(' · ')}</div>}
-                    {ev.tenue && <div>👕 Tenue : {ev.tenue}</div>}
-                    {ev.participants_externes && <div>👥 {ev.participants_externes}</div>}
-                    {ev.infos && <div className="ce-infos">{ev.infos}</div>}
-                  </div>
-
-                  <ResumeEquipes affectations={ev.planning_affectations} />
-                </div>
-
-                <div className="ce-droite">
-                  <span className="statut" style={{ background: statut.couleur }}>{statut.nom}</span>
-
-                  <button className="btn" onClick={() => setInscriptionsDe(ev)}>
-                    👥 Inscriptions ({nbInscrits})
-                  </button>
-
-                  <label className="ce-case">
-                    <input
-                      type="checkbox"
-                      checked={ev.convocation_envoyee}
-                      onChange={() => basculerCase(ev, 'convocation_envoyee')}
-                    />
-                    Convocation envoyée
-                  </label>
-                  <label className="ce-case">
-                    <input
-                      type="checkbox"
-                      checked={ev.message_rdv}
-                      onChange={() => basculerCase(ev, 'message_rdv')}
-                    />
-                    Message RDV
-                  </label>
-
-                  <div className="actions">
-                    <button className="btn petit gris" onClick={() => ouvrirDepuis(ev, false)}>Modifier</button>
-                    <button className="btn petit gris" onClick={() => ouvrirDepuis(ev, true)}>Dupliquer</button>
-                    <button className="btn petit rouge" onClick={() => supprimer(ev)}>Supprimer</button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <TableauPlanning
+          titre={MOIS[mois]}
+          evenements={evenements.map(normaliser)}
+          mode="admin"
+          actions={actions}
+        />
       )}
 
       {/* ----- Fenêtre des inscriptions ----- */}
@@ -423,9 +304,7 @@ export default function Planning() {
       {formulaire && (
         <div className="fond-fenetre" onClick={() => setFormulaire(null)}>
           <form className="fenetre large" onClick={(e) => e.stopPropagation()} onSubmit={enregistrer}>
-            <h2>
-              {formulaire.id ? 'Modifier l\'événement' : 'Nouvel événement'}
-            </h2>
+            <h2>{formulaire.id ? 'Modifier l\'événement' : 'Nouvel événement'}</h2>
 
             <div className="grille-formulaire">
               <div className="champ">
@@ -447,7 +326,7 @@ export default function Planning() {
               </div>
 
               <div className="champ pleine-largeur">
-                <label>Titre</label>
+                <label>Titre (manifestation)</label>
                 <input
                   placeholder="ex : Marathon Perche V."
                   value={formulaire.titre}
@@ -467,9 +346,9 @@ export default function Planning() {
               </div>
 
               <div className="champ">
-                <label>Lieu précis</label>
+                <label>Lieu précis (souligné en bleu)</label>
                 <input
-                  placeholder="ex : Salle des fêtes de Naveil"
+                  placeholder="ex : Salle des Fêtes de Naveil"
                   value={formulaire.lieu_precis}
                   onChange={(e) => changer('lieu_precis', e.target.value)}
                 />
@@ -516,16 +395,16 @@ export default function Planning() {
               <div className="champ pleine-largeur">
                 <label>Tenue</label>
                 <input
-                  placeholder="ex : Polo - Casquette - Pantalon - Rangers"
+                  placeholder="ex : Pull - Pantalon - Rangers"
                   value={formulaire.tenue}
                   onChange={(e) => changer('tenue', e.target.value)}
                 />
               </div>
 
               <div className="champ pleine-largeur">
-                <label>Participants extérieurs (pour les formations)</label>
+                <label>Participants extérieurs (formations : séparés par des virgules, 1 case cyan par nom)</label>
                 <input
-                  placeholder="ex : AAJB Natation, Personnel Vinicole de Touraine…"
+                  placeholder="ex : AAJB Natation, AAJB Natation, AAJB Natation"
                   value={formulaire.participants_externes}
                   onChange={(e) => changer('participants_externes', e.target.value)}
                 />
@@ -562,18 +441,18 @@ export default function Planning() {
                   <label>
                     <input
                       type="checkbox"
-                      checked={formulaire.convocation_envoyee}
-                      onChange={(e) => changer('convocation_envoyee', e.target.checked)}
+                      checked={formulaire.message_rdv}
+                      onChange={(e) => changer('message_rdv', e.target.checked)}
                     />
-                    Convocation envoyée
+                    Mess. RDV
                   </label>
                   <label>
                     <input
                       type="checkbox"
-                      checked={formulaire.message_rdv}
-                      onChange={(e) => changer('message_rdv', e.target.checked)}
+                      checked={formulaire.convocation_envoyee}
+                      onChange={(e) => changer('convocation_envoyee', e.target.checked)}
                     />
-                    Message RDV envoyé
+                    Conv.
                   </label>
                 </div>
               </div>
