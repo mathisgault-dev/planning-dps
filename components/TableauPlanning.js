@@ -20,6 +20,9 @@ const STATUT_EXCEL = {
   REPORTE: { texte: 'REPORTE', fond: '#bdd7ee', couleur: '#1f4e9e' },
 };
 
+// Couleur des cases Manifestation / Lieu pour un DPS hors département
+const FOND_HORS_DEPARTEMENT = '#ffc000';
+
 const SYMBOLES = { EN_ATTENTE: ' ?', EXCUSE: ' *', ABSENT: ' €' };
 
 // ---------- Outils ----------
@@ -192,6 +195,8 @@ function CelluleVehicules({ ev, rowSpan }) {
 
 function BlocEvenement({ ev, mode, actions }) {
   const type = infoType(ev.type);
+  const fondManif = ev.hors_departement ? FOND_HORS_DEPARTEMENT : type.fond;
+  const texteManif = ev.hors_departement ? '#000000' : type.texte;
   const affs = ev.affectations || [];
 
   // Lignes d'équipes (4 cases par ligne)
@@ -240,12 +245,12 @@ function BlocEvenement({ ev, mode, actions }) {
           )}
 
           {i === 0 && (
-            <td className="tp-manif" style={{ background: type.fond, color: type.texte }}>
+            <td className="tp-manif" style={{ background: fondManif, color: texteManif }}>
               <div className="tp-txt court">{ev.titre}</div>
             </td>
           )}
           {i === 0 && (
-            <td className="tp-lieu" style={{ background: type.fond, color: type.texte }}>
+            <td className="tp-lieu" style={{ background: fondManif, color: texteManif }}>
               {ev.lieu}
             </td>
           )}
@@ -359,7 +364,11 @@ function BlocFormation({ ev, mode, actions }) {
       {lignes.map((ligne, i) => (
         <tr key={i} className={classeLigne}>
           {i === 0 && (
-            <td rowSpan={R} className="tp-f-lieu">
+            <td
+              rowSpan={R}
+              className="tp-f-lieu"
+              style={ev.hors_departement ? { background: FOND_HORS_DEPARTEMENT } : {}}
+            >
               <div className="tp-txt court">
                 <b>{ev.lieu}</b>
                 {ev.lieu_precis && <div className="tp-lieu-precis">{ev.lieu_precis}</div>}
