@@ -8,6 +8,7 @@ export const dynamic = 'force-dynamic';
 const SELECTION =
   'id, type, titre, lieu, lieu_precis, date_debut, date_fin, heure_debut, heure_fin, ' +
   'infos, tenue, participants_externes, statut, convocation_envoyee, message_rdv, nb_places, consignes, ' +
+  'hors_departement, ' +
   'planning_evenement_vehicules(planning_vehicules(nom)), ' +
   'planning_affectations(membre_id, externe, role, fonction, equipe, statut_presence, planning_membres(prenom, nom))';
 
@@ -31,6 +32,7 @@ function nettoyer(ev, moiId) {
     message_rdv: ev.message_rdv,
     nb_places: ev.nb_places,
     consignes: ev.consignes,
+    hors_departement: ev.hors_departement,
     vehicules: ev.planning_evenement_vehicules
       .map((x) => x.planning_vehicules?.nom)
       .filter(Boolean)
