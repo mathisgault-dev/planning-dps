@@ -9,7 +9,6 @@ import {
   STATUTS_PRESENCE,
   FONCTIONS,
   roleParDefaut,
-  nomCourt,
   grouperParEquipe,
   verifierEquipe,
 } from '../../../lib/affectations';
@@ -20,6 +19,8 @@ export default function Inscriptions({ evenement, onFermer }) {
   const [affectations, setAffectations] = useState([]);
   const [recherche, setRecherche] = useState('');
   const [equipeCible, setEquipeCible] = useState(1);
+  const [externeNom, setExterneNom] = useState('');
+  const [externeNombre, setExterneNombre] = useState(1);
   const [erreur, setErreur] = useState('');
   const [chargement, setChargement] = useState(true);
 
@@ -38,9 +39,12 @@ export default function Inscriptions({ evenement, onFermer }) {
   }, []);
 
   const membreParId = Object.fromEntries(membres.map((m) => [m.id, m]));
-  const getMembre = (a) => membreParId[a.membre_id];
 
-  // ----- Ajouter -----
+  // Pour un renfort extérieur, on fabrique un "faux membre" avec son libellé
+  const getMembre = (a) =>
+    a.membre_id ? membreParId[a.membre_id] : { prenom: a.externe || '?', nom: '' };
+
+  // ----- Ajouter un membre -----
 
   async function ajouter(membre) {
     setErreur('');
@@ -66,6 +70,36 @@ export default function Inscriptions({ evenement, onFermer }) {
     setRecherche('');
   }
 
+  // ----- Ajouter des renforts extérieurs -----
+
+  async function ajouterExternes() {
+    setErreur('');
+    const nom = externeNom.trim();
+    if (!nom) {
+      setErreur('Indique le nom du renfort (ex : FFSS 89).');
+      return;
+    }
+    const nombre = Math.max(1, Math.min(20, parseInt(externeNombre, 10) || 1));
+
+    const lignes = Array.from({ length: nombre }, () => ({
+      evenement_id: evenement.id,
+      membre_id: null,
+      externe: nom,
+      role: 'AUTRE',
+      equipe: equipeCible ? Number(equipeCible) : null,
+      statut_presence: 'INSCRIT',
+    }));
+
+    const { data, error } = await supabase.from('planning_affectations').insert(lignes).select();
+    if (error) {
+      setErreur('Erreur : ' + error.message);
+      return;
+    }
+    setAffectations((liste) => [...liste, ...data]);
+    setExterneNom('');
+    setExterneNombre(1);
+  }
+
   // ----- Modifier (enregistré tout de suite) -----
 
   function changerLocal(aff, champ, valeur) {
@@ -88,7 +122,7 @@ export default function Inscriptions({ evenement, onFermer }) {
 
   // ----- Recherche -----
 
-  const dejaInscrits = new Set(affectations.map((a) => a.membre_id));
+  const dejaInscrits = new Set(affectations.map((a) => a.membre_id).filter(Boolean));
   const texte = recherche.trim().toLowerCase();
   const resultats = texte
     ? membres
@@ -101,7 +135,6 @@ export default function Inscriptions({ evenement, onFermer }) {
         .slice(0, 8)
     : [];
 
-  // Numéros d'équipe proposés : 1 à 10 (ou plus si besoin)
   const maxEquipe = Math.max(10, ...affectations.map((a) => (a.equipe || 0) + 1));
   const numerosEquipes = Array.from({ length: maxEquipe }, (_, i) => i + 1);
 
@@ -115,10 +148,12 @@ export default function Inscriptions({ evenement, onFermer }) {
         </h2>
         <p style={{ marginTop: -8, color: '#555' }}>
           {affectations.length} personne{affectations.length > 1 ? 's' : ''} inscrite
-          {affectations.length > 1 ? 's' : ''} · les modifications sont enregistrées automatiquement
+          {affectations.length > 1 ? 's' : ''}
+          {evenement.nb_places != null && ` · ${evenement.nb_places} places`}
+          {' · '}les modifications sont enregistrées automatiquement
         </p>
 
-        {/* ----- Ajout ----- */}
+        {/* ----- Ajout d'un membre ----- */}
         <div className="zone-ajout">
           <div className="champ">
             <label>Ajouter un membre</label>
@@ -159,6 +194,40 @@ export default function Inscriptions({ evenement, onFermer }) {
           <div style={{ marginTop: 8, color: '#777' }}>Aucun membre trouvé (ou déjà inscrit).</div>
         )}
 
+        {/* ----- Ajout de renforts extérieurs ----- */}
+        <div className="zone-ajout" style={{ marginTop: 10, background: '#fff4d6' }}>
+          <div className="champ">
+            <label>Ajouter un renfort extérieur</label>
+            <input
+              placeholder="ex : FFSS 89"
+              value={externeNom}
+              onChange={(e) => setExterneNom(e.target.value)}
+            />
+          </div>
+          <div className="champ petit">
+            <label>Nombre de cases</label>
+            <input
+              type="number"
+              min="1"
+              max="20"
+              value={externeNombre}
+              onChange={(e) => setExterneNombre(e.target.value)}
+            />
+          </div>
+          <div className="champ petit">
+            <label>Dans l'équipe</label>
+            <select value={equipeCible} onChange={(e) => setEquipeCible(e.target.value)}>
+              <option value="">Hors équipe</option>
+              {numerosEquipes.map((n) => (
+                <option key={n} value={n}>Équipe {n}</option>
+              ))}
+            </select>
+          </div>
+          <button type="button" className="btn orange" onClick={ajouterExternes}>
+            + Ajouter
+          </button>
+        </div>
+
         {erreur && <div className="message-erreur">{erreur}</div>}
 
         {/* ----- Liste par équipe ----- */}
@@ -171,9 +240,7 @@ export default function Inscriptions({ evenement, onFermer }) {
             const verif =
               numero === 0
                 ? null
-                : verifierEquipe(
-                    liste.map((a) => ({ ...a, mineur: getMembre(a)?.mineur }))
-                  );
+                : verifierEquipe(liste.map((a) => ({ ...a, mineur: getMembre(a)?.mineur })));
             return (
               <div key={numero} className="groupe-inscription">
                 <div className="groupe-entete">
@@ -195,14 +262,23 @@ export default function Inscriptions({ evenement, onFermer }) {
                 </div>
 
                 {liste.map((a) => {
-                  const m = getMembre(a);
-                  const q = infoQualification(m?.qualification);
+                  const m = a.membre_id ? membreParId[a.membre_id] : null;
+                  const q = m ? infoQualification(m.qualification) : null;
                   return (
                     <div key={a.id} className="ligne-inscription">
                       <div>
-                        <strong>{m ? `${m.prenom} ${m.nom}` : '?'}</strong>{' '}
-                        <span className="badge" style={{ background: q.couleur }}>{q.nom}</span>
-                        {m?.mineur && <span className="badge" style={{ background: 'var(--orange)' }}>Mineur</span>}
+                        {m ? (
+                          <>
+                            <strong>{m.prenom} {m.nom}</strong>{' '}
+                            <span className="badge" style={{ background: q.couleur }}>{q.nom}</span>
+                            {m.mineur && <span className="badge" style={{ background: 'var(--orange)' }}>Mineur</span>}
+                          </>
+                        ) : (
+                          <>
+                            <strong>{a.externe}</strong>{' '}
+                            <span className="badge" style={{ background: '#e0a800' }}>Renfort</span>
+                          </>
+                        )}
                       </div>
 
                       <select value={a.role || 'AUTRE'} onChange={(e) => sauver(a, 'role', e.target.value)}>
