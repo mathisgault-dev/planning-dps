@@ -169,6 +169,19 @@
   font-weight: 700;
 }
 
+/* En attente (?) : case orange, tout en gras, rôle et ? en rouge */
+.tp-attente {
+  background: #ffc000 !important;
+  color: #000 !important;
+  font-weight: 700;
+}
+
+.tp-attente small,
+.tp-attente .tp-symbole {
+  color: #e00000;
+  font-weight: 700;
+}
+
 .tp-vide {
   background: #d9d9d9;
   min-width: 70px;
@@ -180,10 +193,6 @@
   border-color: #ffff00 !important;
   min-width: 70px;
   height: 20px;
-}
-
-.tp-attente {
-  background: #ffc000 !important;
 }
 
 .tp-absent {
