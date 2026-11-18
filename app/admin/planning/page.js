@@ -24,9 +24,11 @@ const EVENEMENT_VIDE = {
   date_fin: '',
   heure_debut: '',
   heure_fin: '',
+  nb_places: '',
   tenue: '',
   participants_externes: '',
   infos: '',
+  consignes: '',
   statut: 'EN_ATTENTE',
   convocation_envoyee: false,
   message_rdv: false,
@@ -127,9 +129,11 @@ export default function Planning() {
       date_fin: ev.date_fin || '',
       heure_debut: ev.heure_debut ? ev.heure_debut.slice(0, 5) : '',
       heure_fin: ev.heure_fin ? ev.heure_fin.slice(0, 5) : '',
+      nb_places: ev.nb_places ?? '',
       tenue: ev.tenue || '',
       participants_externes: ev.participants_externes || '',
       infos: ev.infos || '',
+      consignes: ev.consignes || '',
       statut: copie ? 'EN_ATTENTE' : ev.statut,
       convocation_envoyee: copie ? false : ev.convocation_envoyee,
       message_rdv: copie ? false : ev.message_rdv,
@@ -169,9 +173,11 @@ export default function Planning() {
       date_fin: f.date_fin && f.date_fin !== f.date_debut ? f.date_fin : null,
       heure_debut: f.heure_debut || null,
       heure_fin: f.heure_fin || null,
+      nb_places: f.nb_places === '' || f.nb_places === null ? null : Number(f.nb_places),
       tenue: f.tenue.trim() || null,
       participants_externes: f.participants_externes.trim() || null,
       infos: f.infos.trim() || null,
+      consignes: f.consignes.trim() || null,
       statut: f.statut,
       convocation_envoyee: f.convocation_envoyee,
       message_rdv: f.message_rdv,
@@ -392,7 +398,18 @@ export default function Planning() {
                 />
               </div>
 
-              <div className="champ pleine-largeur">
+              <div className="champ">
+                <label>Nombre de places</label>
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="ex : 6 (vide = pas de limite)"
+                  value={formulaire.nb_places}
+                  onChange={(e) => changer('nb_places', e.target.value)}
+                />
+              </div>
+
+              <div className="champ">
                 <label>Tenue</label>
                 <input
                   placeholder="ex : Pull - Pantalon - Rangers"
@@ -411,12 +428,22 @@ export default function Planning() {
               </div>
 
               <div className="champ pleine-largeur">
-                <label>Informations (départ, RDV, briefing, matériel…)</label>
+                <label>Informations (colonne INFORMATIONS : départ, RDV, briefing…)</label>
                 <textarea
-                  rows={4}
+                  rows={3}
                   placeholder={'ex : Départ 14h30 de Cour-Cheverny - montage PMA PCO\nRDV Briefing 17h30 à Naveil'}
                   value={formulaire.infos}
                   onChange={(e) => changer('infos', e.target.value)}
+                />
+              </div>
+
+              <div className="champ pleine-largeur">
+                <label>Consignes (bande jaune, texte rouge, sous les équipes)</label>
+                <textarea
+                  rows={2}
+                  placeholder="ex : 4 radios portatives (N° tel donné à l'organisateur : 06 87 82 79 33)"
+                  value={formulaire.consignes}
+                  onChange={(e) => changer('consignes', e.target.value)}
                 />
               </div>
 
