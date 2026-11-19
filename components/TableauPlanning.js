@@ -32,6 +32,9 @@ const FOND_FORMATION = '#ffff00';
 // Pêche des réunions
 const FOND_REUNION = '#fce4d6';
 
+// Lavande des évènements associatifs
+const FOND_ASSOCIATIF = '#e4dfec';
+
 // Astreinte : nom / lieu en vert, bandeau violet foncé en dessous
 const FOND_ASTREINTE = '#92d050';
 const FOND_BANDEAU_ASTREINTE = '#7030a0';
@@ -39,6 +42,9 @@ const FOND_BANDEAU_ASTREINTE = '#7030a0';
 // Couleurs du drapeau
 const BLEU_FRANCE = '#0033cc';
 const ROUGE_FRANCE = '#e00000';
+
+// Types sans vérification des équipes de secours
+const TYPES_SANS_VERIF_EQUIPE = ['REUNION', 'EVENEMENT_ASSO'];
 
 const SYMBOLES = { EN_ATTENTE: ' ?', EXCUSE: ' *', ABSENT: ' €' };
 
@@ -216,7 +222,7 @@ function alertesEquipes(ev) {
     alertes.push(`${nbOccupees(ev)} inscrits pour ${ev.nb_places} places`);
   }
 
-  if (!estFormation(ev) && ev.type !== 'REUNION') {
+  if (!estFormation(ev) && !TYPES_SANS_VERIF_EQUIPE.includes(ev.type)) {
     const avecEquipe = (ev.affectations || []).filter((a) => a.equipe);
     grouperParEquipe(avecEquipe, (a) => a).forEach(([numero, liste]) => {
       const verif = verifierEquipe(liste);
@@ -330,12 +336,14 @@ function BlocEvenement({ ev, mode, actions }) {
   const estForm = ev.type === 'FORMATION';
   const estAstreinte = ev.type === 'ASTREINTE';
   const estReunion = ev.type === 'REUNION';
+  const estAssociatif = ev.type === 'EVENEMENT_ASSO';
   const annule = ev.statut === 'ANNULE';
 
-  // Formation : cases en jaune — Réunion : cases en pêche
+  // Couleur de la majorité des cases selon le type
   let fondCases = null;
   if (estForm) fondCases = FOND_FORMATION;
   if (estReunion) fondCases = FOND_REUNION;
+  if (estAssociatif) fondCases = FOND_ASSOCIATIF;
   const styleCases = fondCases ? { background: fondCases } : {};
 
   let fondManif = type.fond;
@@ -348,8 +356,8 @@ function BlocEvenement({ ev, mode, actions }) {
     fondManif = FOND_ASTREINTE;
     texteManif = '#000000';
   }
-  if (estReunion) {
-    fondManif = FOND_REUNION;
+  if (estReunion || estAssociatif) {
+    fondManif = fondCases;
     texteManif = '#000000';
   }
   if (ev.hors_departement) {
