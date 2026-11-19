@@ -417,7 +417,6 @@ function BlocAssemblee({ ev, mode, actions }) {
 
 function BlocGalette({ ev, mode, actions }) {
   const annule = ev.statut === 'ANNULE';
-  const [aaaa, mm, jj] = ev.date_debut.split('-');
   const base = { background: FOND_GALETTE };
 
   // Tous les participants (membres, renforts, participants extérieurs), triés par rôle
@@ -430,6 +429,9 @@ function BlocGalette({ ev, mode, actions }) {
 
   // Invités (renforts ou participants extérieurs) : en bleu avec "(invité)"
   const estInvite = (a) => !!a.externe || !!a.texteLibre;
+
+  // Les 5 colonnes se partagent toute la largeur
+  const largeurColonne = `${100 / NB_PAR_LIGNE_GALETTE}%`;
 
   return (
     <tr className={annule ? 'tp-annule' : ''}>
@@ -458,7 +460,7 @@ function BlocGalette({ ev, mode, actions }) {
           <tbody>
             <tr>
               <td
-                colSpan={NB_PAR_LIGNE_GALETTE + 1}
+                colSpan={NB_PAR_LIGNE_GALETTE}
                 style={{ background: FOND_GALETTE, color: '#e00000', fontSize: 18, padding: '3px 8px' }}
               >
                 <span style={{ float: 'left' }}>👑</span>
@@ -470,29 +472,45 @@ function BlocGalette({ ev, mode, actions }) {
             {grille.map((ligne, i) => (
               <tr key={i}>
                 {ligne.map((c, j) => {
-                  if (typeof c === 'string') return <CelluleVide key={j} sorte={c} />;
+                  if (typeof c === 'string') {
+                    return (
+                      <td
+                        key={j}
+                        className={c === 'jaune' ? 'tp-hors-places' : 'tp-vide'}
+                        style={{ width: largeurColonne }}
+                      />
+                    );
+                  }
                   if (estInvite(c)) {
                     return (
                       <td
                         key={j}
                         className={'tp-personne' + (c.statut_presence === 'EXCUSE' ? ' tp-excuse' : '')}
-                        style={{ color: '#0033cc' }}
+                        style={{ color: '#0033cc', width: largeurColonne }}
                       >
                         {nomExcel(c)} <small style={{ color: '#0033cc' }}>(invité)</small>
                         <b className="tp-symbole">{SYMBOLES[c.statut_presence] || ''}</b>
                       </td>
                     );
                   }
-                  return <CellulePersonne key={j} a={c} />;
+                  const role = infoRole(c.role);
+                  return (
+                    <td
+                      key={j}
+                      className={'tp-personne' + classePresence(c)}
+                      style={{ width: largeurColonne }}
+                    >
+                      {nomExcel(c)} {role.court && <small>({role.court})</small>}
+                      <b className="tp-symbole">{SYMBOLES[c.statut_presence] || ''}</b>
+                    </td>
+                  );
                 })}
-                {/* Colonnes grises à droite, comme dans le Sheet */}
-                <td className="tp-vide" style={{ minWidth: 280 }} />
               </tr>
             ))}
 
             {ev.consignes && (
               <tr>
-                <td colSpan={NB_PAR_LIGNE_GALETTE + 1} className="tp-consigne">
+                <td colSpan={NB_PAR_LIGNE_GALETTE} className="tp-consigne">
                   <div className="tp-txt long">{ev.consignes}</div>
                 </td>
               </tr>
