@@ -31,6 +31,7 @@ const FOND_FORMATION = '#ffff00'; // jaune
 const FOND_REUNION = '#fce4d6'; // pêche
 const FOND_ASSOCIATIF = '#ccc0da'; // lavande
 const FOND_PREPARATION = '#fff2cc'; // crème
+const FOND_CEREMONIE = '#f2f2f2'; // gris clair (cérémonie, défilé)
 
 // Astreinte : nom / lieu en vert, bandeau violet foncé en dessous
 const FOND_ASTREINTE = '#92d050';
@@ -40,8 +41,12 @@ const FOND_BANDEAU_ASTREINTE = '#7030a0';
 const BLEU_FRANCE = '#0033cc';
 const ROUGE_FRANCE = '#e00000';
 
+// Grand drapeau de la date (cérémonie, défilé)
+const BLEU_DRAPEAU = '#4472c4';
+const ROUGE_DRAPEAU = '#ff0000';
+
 // Types sans vérification des équipes de secours
-const TYPES_SANS_VERIF_EQUIPE = ['REUNION', 'EVENEMENT_ASSO', 'PREPARATION_DPS'];
+const TYPES_SANS_VERIF_EQUIPE = ['REUNION', 'EVENEMENT_ASSO', 'PREPARATION_DPS', 'CEREMONIE', 'DEFILE'];
 
 const SYMBOLES = { EN_ATTENTE: ' ?', EXCUSE: ' *', ABSENT: ' €' };
 
@@ -114,12 +119,29 @@ function MotPrefecture() {
   );
 }
 
-// Date : drapeau bleu / blanc / rouge (préfecture, jury, astreinte), simple pour les autres
-function DateEvenement({ ev, tricolore }) {
+/*
+  Date :
+  - 'simple'   : 24 01. 26
+  - 'drapeau'  : petites cases bleu / blanc / rouge (préfecture, jury, astreinte)
+  - 'grand'    : grand drapeau sur toute la largeur (cérémonie, défilé)
+*/
+function DateEvenement({ ev, style }) {
   const [aaaa, mm, jj] = ev.date_debut.split('-');
+
+  if (style === 'grand') {
+    const bande = { flex: 1, padding: '6px 0', fontWeight: 700, color: '#000' };
+    return (
+      <div style={{ display: 'flex', width: '100%', minWidth: 72 }}>
+        <span style={{ ...bande, background: BLEU_DRAPEAU }}>{jj}</span>
+        <span style={{ ...bande, background: '#ffffff' }}>{mm}.</span>
+        <span style={{ ...bande, background: ROUGE_DRAPEAU }}>{aaaa.slice(2)}</span>
+      </div>
+    );
+  }
+
   return (
     <div className="tp-date-boites">
-      {tricolore ? (
+      {style === 'drapeau' ? (
         <>
           <span className="tp-jour">{jj}</span>
           <span className="tp-mois-blanc">{mm}</span>
@@ -312,14 +334,20 @@ function CelluleDivers({ ev, mode, actions, rowSpan }) {
   );
 }
 
-function CelluleVehicules({ ev, rowSpan, fond }) {
+// afficherAucun : écrit "Aucun" quand il n'y a pas de véhicule (cérémonie, défilé)
+function CelluleVehicules({ ev, rowSpan, fond, afficherAucun }) {
+  const liste = ev.vehicules || [];
   return (
     <td rowSpan={rowSpan} className="tp-vehicules" style={fond ? { background: fond } : {}}>
-      <div className="tp-vehicules-grille">
-        {(ev.vehicules || []).map((v) => (
-          <span key={v}>{v}</span>
-        ))}
-      </div>
+      {liste.length === 0 && afficherAucun ? (
+        <span style={{ fontSize: 15 }}>Aucun</span>
+      ) : (
+        <div className="tp-vehicules-grille">
+          {liste.map((v) => (
+            <span key={v}>{v}</span>
+          ))}
+        </div>
+      )}
     </td>
   );
 }
@@ -332,6 +360,8 @@ function BlocEvenement({ ev, mode, actions }) {
   const estPrefecture = ev.type === 'PREFECTURE' || ev.type === 'JURY';
   const estForm = ev.type === 'FORMATION';
   const estAstreinte = ev.type === 'ASTREINTE';
+  // Défilé = même affichage que Cérémonie
+  const estCeremonie = ev.type === 'CEREMONIE' || ev.type === 'DEFILE';
   const annule = ev.statut === 'ANNULE';
 
   // Couleur de la majorité des cases selon le type
@@ -340,6 +370,8 @@ function BlocEvenement({ ev, mode, actions }) {
     REUNION: FOND_REUNION,
     EVENEMENT_ASSO: FOND_ASSOCIATIF,
     PREPARATION_DPS: FOND_PREPARATION,
+    CEREMONIE: FOND_CEREMONIE,
+    DEFILE: FOND_CEREMONIE,
   };
   const fondCases = FONDS_CASES[ev.type] || null;
   const styleCases = fondCases ? { background: fondCases } : {};
@@ -355,7 +387,7 @@ function BlocEvenement({ ev, mode, actions }) {
     texteManif = '#000000';
   }
   if (fondCases && !estForm) {
-    // Réunion, évènement associatif, préparation DPS : nom et lieu de la même couleur
+    // Réunion, évènement associatif, préparation DPS, cérémonie, défilé : nom et lieu de la même couleur
     fondManif = fondCases;
     texteManif = '#000000';
   }
@@ -364,6 +396,11 @@ function BlocEvenement({ ev, mode, actions }) {
     texteManif = '#000000';
   }
 
+  // Style de la date
+  let styleDate = 'simple';
+  if (estPrefecture || estAstreinte) styleDate = 'drapeau';
+  if (estCeremonie) styleDate = 'grand';
+
   // Astreinte : bandeau violet foncé sous le nom (texte = champ "Lieu précis")
   const styleSousTitre = estAstreinte
     ? { background: FOND_BANDEAU_ASTREINTE, color: '#ffffff' }
@@ -371,6 +408,11 @@ function BlocEvenement({ ev, mode, actions }) {
 
   // Couleur des cases au-delà des places et de la bande des consignes
   const couleurHorsPlaces = estPrefecture ? FOND_PREFECTURE : null;
+
+  // Bande des consignes : turquoise (préfecture), gris clair texte noir (cérémonie), sinon jaune / rouge
+  let styleConsigne = {};
+  if (couleurHorsPlaces) styleConsigne = { background: couleurHorsPlaces };
+  if (estCeremonie) styleConsigne = { background: FOND_CEREMONIE, color: '#000000' };
 
   const toutes = ev.affectations || [];
 
@@ -428,14 +470,21 @@ function BlocEvenement({ ev, mode, actions }) {
     infos = infos ? `${ligneFormateurs}\n${infos}` : ligneFormateurs;
   }
 
+  // Cérémonie : le grand drapeau colle aux bords de la case
+  const styleCaseDate = annule
+    ? {}
+    : { ...styleCases, ...(estCeremonie ? { padding: 0, verticalAlign: 'top' } : {}) };
+
   return (
     <>
       {lignes.map((ligne, i) => (
         <tr key={i} className={classeLigne}>
           {i === 0 && (
-            <td rowSpan={R} className="tp-date" style={annule ? {} : styleCases}>
-              <DateEvenement ev={ev} tricolore={estPrefecture || estAstreinte} />
-              <div className="tp-semaine">{jourSemaine(ev.date_debut)}</div>
+            <td rowSpan={R} className="tp-date" style={styleCaseDate}>
+              <DateEvenement ev={ev} style={styleDate} />
+              <div className="tp-semaine" style={estCeremonie ? { padding: '6px 4px' } : {}}>
+                {jourSemaine(ev.date_debut)}
+              </div>
               {ev.date_fin && (
                 <div className="tp-au">
                   au {jourSemaine(ev.date_fin)} {dateCourte(ev.date_fin)}
@@ -493,16 +542,14 @@ function BlocEvenement({ ev, mode, actions }) {
             ))}
 
           {ligne.sorte === 'consigne' && (
-            <td
-              colSpan={4}
-              className="tp-consigne"
-              style={couleurHorsPlaces ? { background: couleurHorsPlaces } : {}}
-            >
+            <td colSpan={4} className="tp-consigne" style={styleConsigne}>
               <div className="tp-txt long">{ev.consignes}</div>
             </td>
           )}
 
-          {i === 0 && <CelluleVehicules ev={ev} rowSpan={R} fond={fondCases} />}
+          {i === 0 && (
+            <CelluleVehicules ev={ev} rowSpan={R} fond={fondCases} afficherAucun={estCeremonie} />
+          )}
           {i === 0 && (
             <td rowSpan={R} className="tp-infos" style={styleCases}>
               <div className="tp-txt moyen" style={{ margin: 0 }}>{infos}</div>
