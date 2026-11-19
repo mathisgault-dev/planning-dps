@@ -29,9 +29,9 @@ const FOND_PREFECTURE = '#4bc8d4';
 // Jaune des formations
 const FOND_FORMATION = '#ffff00';
 
-// Astreinte : nom / lieu en vert, bandeau rouge en dessous
+// Astreinte : nom / lieu en vert, bandeau violet foncé en dessous
 const FOND_ASTREINTE = '#92d050';
-const FOND_BANDEAU_ASTREINTE = '#ff0000';
+const FOND_BANDEAU_ASTREINTE = '#7030a0';
 
 // Couleurs du drapeau
 const BLEU_FRANCE = '#0033cc';
@@ -108,7 +108,7 @@ function MotPrefecture() {
   );
 }
 
-// Date : drapeau bleu / blanc / rouge pour la préfecture, simple pour les autres
+// Date : drapeau bleu / blanc / rouge (préfecture, astreinte), simple pour les autres
 function DateEvenement({ ev, tricolore }) {
   const [aaaa, mm, jj] = ev.date_debut.split('-');
   return (
@@ -346,7 +346,7 @@ function BlocEvenement({ ev, mode, actions }) {
   const fondCases = estForm ? FOND_FORMATION : null;
   const styleCases = fondCases ? { background: fondCases } : {};
 
-  // Astreinte : bandeau rouge sous le nom (texte = champ "Lieu précis")
+  // Astreinte : bandeau violet foncé sous le nom (texte = champ "Lieu précis")
   const styleSousTitre = estAstreinte
     ? { background: FOND_BANDEAU_ASTREINTE, color: '#ffffff' }
     : styleCases;
@@ -416,7 +416,7 @@ function BlocEvenement({ ev, mode, actions }) {
         <tr key={i} className={classeLigne}>
           {i === 0 && (
             <td rowSpan={R} className="tp-date" style={annule ? {} : styleCases}>
-              <DateEvenement ev={ev} tricolore={estPrefecture} />
+              <DateEvenement ev={ev} tricolore={estPrefecture || estAstreinte} />
               <div className="tp-semaine">{jourSemaine(ev.date_debut)}</div>
               {ev.date_fin && (
                 <div className="tp-au">
