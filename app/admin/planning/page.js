@@ -29,6 +29,7 @@ const EVENEMENT_VIDE = {
   heure_fin_2: '',
   note_horaires: '',
   note_diagonale: '',
+  convoi: '',
   nb_places: '',
   tenue: '',
   participants_externes: '',
@@ -141,6 +142,7 @@ export default function Planning() {
       heure_fin_2: ev.heure_fin_2 ? ev.heure_fin_2.slice(0, 5) : '',
       note_horaires: ev.note_horaires || '',
       note_diagonale: ev.note_diagonale || '',
+      convoi: ev.convoi || '',
       nb_places: ev.nb_places ?? '',
       tenue: ev.tenue || '',
       participants_externes: ev.participants_externes || '',
@@ -191,6 +193,7 @@ export default function Planning() {
       heure_fin_2: f.heure_fin_2 || null,
       note_horaires: f.note_horaires.trim() || null,
       note_diagonale: f.note_diagonale.trim() || null,
+      convoi: f.convoi.trim() || null,
       nb_places: f.nb_places === '' || f.nb_places === null ? null : Number(f.nb_places),
       tenue: f.tenue.trim() || null,
       participants_externes: f.participants_externes.trim() || null,
@@ -280,6 +283,8 @@ export default function Planning() {
 
   const estAstreinte = formulaire && formulaire.type === 'ASTREINTE';
   const estDefile13 = formulaire && formulaire.type === 'DEFILE_13';
+  const estDefile14 = formulaire && formulaire.type === 'DEFILE_14';
+  const estDefileJuillet = estDefile13 || estDefile14;
 
   return (
     <div>
@@ -463,27 +468,46 @@ export default function Planning() {
                 />
               </div>
 
+              {estDefileJuillet && (
+                <div className="champ pleine-largeur">
+                  <label>Note sous les horaires (en bleu, Entrée pour passer à la ligne)</label>
+                  <textarea
+                    rows={2}
+                    placeholder={
+                      estDefile14
+                        ? 'ex : Mise en place\ndes\nvéhicules'
+                        : 'ex : 19h00 mise en place des véhicules rue Denis Papin'
+                    }
+                    value={formulaire.note_horaires}
+                    onChange={(e) => changer('note_horaires', e.target.value)}
+                  />
+                </div>
+              )}
+
               {estDefile13 && (
-                <>
-                  <div className="champ pleine-largeur">
-                    <label>Note sous les horaires (en bleu)</label>
-                    <textarea
-                      rows={2}
-                      placeholder="ex : 19h00 mise en place des véhicules rue Denis Papin"
-                      value={formulaire.note_horaires}
-                      onChange={(e) => changer('note_horaires', e.target.value)}
-                    />
-                  </div>
-                  <div className="champ pleine-largeur">
-                    <label>Texte en diagonale (Entrée pour passer à la ligne)</label>
-                    <textarea
-                      rows={2}
-                      placeholder={'ex : 2 ou 3 secouristes\npar véhicule'}
-                      value={formulaire.note_diagonale}
-                      onChange={(e) => changer('note_diagonale', e.target.value)}
-                    />
-                  </div>
-                </>
+                <div className="champ pleine-largeur">
+                  <label>Texte en diagonale (Entrée pour passer à la ligne)</label>
+                  <textarea
+                    rows={2}
+                    placeholder={'ex : 2 ou 3 secouristes\npar véhicule'}
+                    value={formulaire.note_diagonale}
+                    onChange={(e) => changer('note_diagonale', e.target.value)}
+                  />
+                </div>
+              )}
+
+              {estDefile14 && (
+                <div className="champ pleine-largeur">
+                  <label>Convoi — un véhicule par ligne, dans l'ordre (le 1er = Chef de groupe)</label>
+                  <textarea
+                    rows={7}
+                    placeholder={
+                      'V.L.T.T. 41 + remorque Mat\nV.L.C. 41 + remorque quad\nV.P.S.P. 12\nV.P.S.P. 13\nV.P.S.P. 14\nV.P.S.P. 15\nV.P.L. 41 + V.P.S.T.T'
+                    }
+                    value={formulaire.convoi}
+                    onChange={(e) => changer('convoi', e.target.value)}
+                  />
+                </div>
               )}
 
               <div className="champ">
@@ -527,14 +551,14 @@ export default function Planning() {
 
               <div className="champ pleine-largeur">
                 <label>
-                  {estDefile13
+                  {estDefileJuillet
                     ? 'Bande du bas (la tenue est ajoutée automatiquement)'
                     : 'Consignes (bande jaune, texte rouge, sous les équipes)'}
                 </label>
                 <textarea
                   rows={2}
                   placeholder={
-                    estDefile13
+                    estDefileJuillet
                       ? 'ex : Déplacement en convoi'
                       : "ex : 4 radios portatives (N° tel donné à l'organisateur : 06 87 82 79 33)"
                   }
