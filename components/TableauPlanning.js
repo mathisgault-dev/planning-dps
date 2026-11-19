@@ -29,7 +29,7 @@ const FOND_PREFECTURE = '#4bc8d4';
 // Couleur de la majorité des cases selon le type
 const FOND_FORMATION = '#ffff00'; // jaune
 const FOND_REUNION = '#fce4d6'; // pêche
-const FOND_ASSOCIATIF = '#e4dfec'; // lavande
+const FOND_ASSOCIATIF = '#ccc0da'; // lavande
 const FOND_PREPARATION = '#fff2cc'; // crème
 
 // Astreinte : nom / lieu en vert, bandeau violet foncé en dessous
