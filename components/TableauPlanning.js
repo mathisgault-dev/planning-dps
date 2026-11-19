@@ -38,6 +38,10 @@ const FOND_AG = '#fff2cc';
 const BLEU_AG = '#0000cc';
 const BORDURE_AG = '3px solid #0022ee';
 
+// Galette + vœux du président : vert clair, titre rouge
+const FOND_GALETTE = '#e2efda';
+const NB_PAR_LIGNE_GALETTE = 5;
+
 // Astreinte : nom / lieu en vert, bandeau violet foncé en dessous
 const FOND_ASTREINTE = '#92d050';
 const FOND_BANDEAU_ASTREINTE = '#7030a0';
@@ -52,7 +56,8 @@ const ROUGE_DRAPEAU = '#ff0000';
 
 // Types sans vérification des équipes de secours
 const TYPES_SANS_VERIF_EQUIPE = [
-  'REUNION', 'EVENEMENT_ASSO', 'PREPARATION_DPS', 'CEREMONIE', 'DEFILE', 'ASSEMBLEE_GENERALE',
+  'REUNION', 'EVENEMENT_ASSO', 'PREPARATION_DPS', 'CEREMONIE', 'DEFILE',
+  'ASSEMBLEE_GENERALE', 'GALETTE',
 ];
 
 const SYMBOLES = { EN_ATTENTE: ' ?', EXCUSE: ' *', ABSENT: ' €' };
@@ -404,6 +409,101 @@ function BlocAssemblee({ ev, mode, actions }) {
       <CelluleCase ev={ev} champ="message_rdv" mode={mode} actions={actions} styleSup={base} />
       <CelluleCase ev={ev} champ="convocation_envoyee" mode={mode} actions={actions} styleSup={base} />
       <CelluleDivers ev={ev} mode={mode} actions={actions} styleSup={bords} />
+    </tr>
+  );
+}
+
+// ---------- Bloc GALETTE + VŒUX DU PRÉSIDENT (titre rouge + grille de participants) ----------
+
+function BlocGalette({ ev, mode, actions }) {
+  const annule = ev.statut === 'ANNULE';
+  const [aaaa, mm, jj] = ev.date_debut.split('-');
+  const base = { background: FOND_GALETTE };
+
+  // Tous les participants (membres, renforts, participants extérieurs), triés par rôle
+  const toutes = grouperParEquipe(ev.affectations || [], (a) => a).flatMap(([, liste]) => liste);
+  const participants = [...toutes, ...participantsExterieurs(ev)];
+
+  let grille = decouper(participants, NB_PAR_LIGNE_GALETTE).map((l) => completer(l, NB_PAR_LIGNE_GALETTE));
+  while (grille.length < 2) grille.push(completer([], NB_PAR_LIGNE_GALETTE));
+  grille = appliquerPlaces(grille, ev.nb_places, NB_PAR_LIGNE_GALETTE);
+
+  // Invités (renforts ou participants extérieurs) : en bleu avec "(invité)"
+  const estInvite = (a) => !!a.externe || !!a.texteLibre;
+
+  return (
+    <tr className={annule ? 'tp-annule' : ''}>
+      <td className="tp-date" style={annule ? {} : base}>
+        <DateEvenement ev={ev} style="simple" />
+        <div className="tp-semaine" style={{ marginTop: 12 }}>
+          {jourSemaine(ev.date_debut)}
+        </div>
+      </td>
+
+      <td className="tp-manif" style={base}>
+        <div className="tp-txt">{ev.titre}</div>
+      </td>
+
+      <td className="tp-lieu" style={base}>
+        {ev.lieu}
+      </td>
+
+      <td className="tp-horaires" style={base}>
+        <div className="tp-txt">{horairesComplets(ev)}</div>
+      </td>
+
+      {/* Grande zone : titre rouge + grille des participants */}
+      <td colSpan={6} style={{ padding: 0, verticalAlign: 'top' }}>
+        <table className="tp-interne" style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <tbody>
+            <tr>
+              <td
+                colSpan={NB_PAR_LIGNE_GALETTE + 1}
+                style={{ background: FOND_GALETTE, color: '#e00000', fontSize: 18, padding: '3px 8px' }}
+              >
+                <span style={{ float: 'left' }}>👑</span>
+                {ev.lieu_precis}
+                <span style={{ float: 'right' }}>👑</span>
+              </td>
+            </tr>
+
+            {grille.map((ligne, i) => (
+              <tr key={i}>
+                {ligne.map((c, j) => {
+                  if (typeof c === 'string') return <CelluleVide key={j} sorte={c} />;
+                  if (estInvite(c)) {
+                    return (
+                      <td
+                        key={j}
+                        className={'tp-personne' + (c.statut_presence === 'EXCUSE' ? ' tp-excuse' : '')}
+                        style={{ color: '#0033cc' }}
+                      >
+                        {nomExcel(c)} <small style={{ color: '#0033cc' }}>(invité)</small>
+                        <b className="tp-symbole">{SYMBOLES[c.statut_presence] || ''}</b>
+                      </td>
+                    );
+                  }
+                  return <CellulePersonne key={j} a={c} />;
+                })}
+                {/* Colonnes grises à droite, comme dans le Sheet */}
+                <td className="tp-vide" style={{ minWidth: 280 }} />
+              </tr>
+            ))}
+
+            {ev.consignes && (
+              <tr>
+                <td colSpan={NB_PAR_LIGNE_GALETTE + 1} className="tp-consigne">
+                  <div className="tp-txt long">{ev.consignes}</div>
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </td>
+
+      <CelluleCase ev={ev} champ="message_rdv" mode={mode} actions={actions} />
+      <CelluleCase ev={ev} champ="convocation_envoyee" mode={mode} actions={actions} />
+      <CelluleDivers ev={ev} mode={mode} actions={actions} />
     </tr>
   );
 }
@@ -770,6 +870,7 @@ function BlocFormation({ ev, mode, actions }) {
 function BlocSelonType({ ev, mode, actions }) {
   if (ev.type === 'FORMATION_CONTINUE') return <BlocFormation ev={ev} mode={mode} actions={actions} />;
   if (ev.type === 'ASSEMBLEE_GENERALE') return <BlocAssemblee ev={ev} mode={mode} actions={actions} />;
+  if (ev.type === 'GALETTE') return <BlocGalette ev={ev} mode={mode} actions={actions} />;
   return <BlocEvenement ev={ev} mode={mode} actions={actions} />;
 }
 
