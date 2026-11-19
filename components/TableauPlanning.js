@@ -64,13 +64,19 @@ function couleurFonction(fonction) {
   return COULEURS_FONCTIONS.autre;
 }
 
-// Formateur = rôle "Formateur" ou fonction contenant "form" (Formateur, Aide formateur)
+// Formateur encadrant = rôle "Formateur" ou fonction contenant "form" (Formateur, Aide formateur)
 function estFormateur(a) {
   return a.role === 'FORMATEUR' || (a.fonction && /form/i.test(a.fonction));
 }
 
+// Horaires avec un éventuel 2e créneau (ex : matin + après-midi)
+function horairesComplets(ev) {
+  const h1 = horairesTexte(ev);
+  const h2 = horairesTexte({ heure_debut: ev.heure_debut_2, heure_fin: ev.heure_fin_2 });
+  return h2 ? `${h1}\n${h2}` : h1;
+}
+
 // "Participants extérieurs" du formulaire -> une case par nom
-// ex : "EXTERIEUR, EXTERIEUR, EXTERIEUR" -> 3 cases
 function participantsExterieurs(ev) {
   return (ev.participants_externes || '')
     .split(/[,;\n]/)
@@ -183,17 +189,16 @@ function classePresence(a) {
   return c;
 }
 
-// Places occupées : inscrits (sauf "fonctions seules", formateurs d'une formation,
+// Places occupées : inscrits (sauf "fonctions seules", formateurs encadrants,
 // excusés / absents) + participants extérieurs
 function nbOccupees(ev) {
   const inscrits = (ev.affectations || []).filter(
     (a) =>
       (a.equipe || !a.fonction) &&
-      !(ev.type === 'FORMATION' && estFormateur(a)) &&
+      !(estFormation(ev) && estFormateur(a)) &&
       (a.statut_presence === 'INSCRIT' || a.statut_presence === 'EN_ATTENTE')
   ).length;
-  const exterieurs = ev.type === 'FORMATION_CONTINUE' ? 0 : participantsExterieurs(ev).length;
-  return inscrits + exterieurs;
+  return inscrits + participantsExterieurs(ev).length;
 }
 
 function alertesEquipes(ev) {
@@ -352,7 +357,6 @@ function BlocEvenement({ ev, mode, actions }) {
   // Participants extérieurs : à la suite, une case chacun
   const exterieurs = participantsExterieurs(ev);
   if (exterieurs.length > 0) {
-    // On complète d'abord la dernière ligne si elle a des cases vides
     const derniere = lignesEquipes[lignesEquipes.length - 1];
     const aPlacer = [...exterieurs];
     if (derniere) {
@@ -380,7 +384,7 @@ function BlocEvenement({ ev, mode, actions }) {
   const classeLigne = annule ? 'tp-annule' : '';
 
   // Texte des horaires (+ nombre de formateurs pour une formation)
-  let horaires = horairesTexte(ev);
+  let horaires = horairesComplets(ev);
   if (estForm && formateurs.length > 0) {
     horaires += `\n${formateurs.length} Formateur${formateurs.length > 1 ? 's' : ''}`;
   }
@@ -483,12 +487,21 @@ function BlocEvenement({ ev, mode, actions }) {
 function datesFormation(ev) {
   if (!ev.date_fin) {
     const [aaaa, mm, jj] = ev.date_debut.split('-');
-    return `${jourSemaine(ev.date_debut)}\n${jj} ${mm} ${aaaa}`;
+    return `${jourSemaine(ev.date_debut)}\n\n${jj} ${mm} ${aaaa}`;
   }
   return `Du ${jourSemaine(ev.date_debut)} ${dateCourte(ev.date_debut)}\nau ${jourSemaine(ev.date_fin)} ${dateCourte(ev.date_fin)}`;
 }
 
+// Horaires écrits à la verticale : "Matin / 08h30 à 12h00" et "Après-midi / 13h30 à 17h00"
+function horairesVerticaux(ev) {
+  const h1 = horairesTexte(ev);
+  const h2 = horairesTexte({ heure_debut: ev.heure_debut_2, heure_fin: ev.heure_fin_2 });
+  if (!h2) return h1;
+  return `Matin\n${h1}\nAprès-midi\n${h2}`;
+}
+
 function BlocFormation({ ev, mode, actions }) {
+  const estFcFormateur = ev.fc_type === 'FORMATEUR';
   const affs = ev.affectations || [];
   const formateurs = affs.filter(estFormateur);
   const stagiaires = affs.filter((a) => !estFormateur(a));
@@ -511,11 +524,19 @@ function BlocFormation({ ev, mode, actions }) {
   const R = lignes.length;
   const classeLigne = ev.statut === 'ANNULE' ? 'tp-annule' : '';
 
+  // FC PSE : (1) / (2) — FC Formateur : (FPSC) / (FPSE) / (FF)
   const niveau = (a) => {
-    if (a.role === 'PSE1') return '1';
-    if (a.role === 'PSE2' || a.role === 'CH_EQ') return '2';
+    if (!estFcFormateur) {
+      if (a.role === 'PSE1') return '1';
+      if (a.role === 'PSE2' || a.role === 'CH_EQ') return '2';
+    }
     return infoRole(a.role).court;
   };
+
+  const intitule = estFcFormateur ? 'FPSC / FPSE / FF' : 'PSE1/PSE2';
+
+  // Lieu à la verticale : "1 rue Dupré" puis "41000 - BLOIS VIENNE"
+  const lieuVertical = [ev.lieu_precis, ev.lieu].filter(Boolean).join('\n');
 
   return (
     <>
@@ -523,7 +544,9 @@ function BlocFormation({ ev, mode, actions }) {
         <th>LIEU</th>
         <th>HORAIRES</th>
         <th>DATES</th>
-        <th colSpan={5}>PARTICIPANTS &nbsp;&nbsp; {ev.titre}</th>
+        <th colSpan={5}>
+          PARTICIPANTS &nbsp;&nbsp;&nbsp; FC &nbsp;&nbsp;&nbsp; {intitule}
+        </th>
         <th>VEHICULE(S)</th>
         <th>FORMATEUR(S)</th>
         <th colSpan={2}></th>
@@ -538,15 +561,12 @@ function BlocFormation({ ev, mode, actions }) {
               className="tp-f-lieu"
               style={ev.hors_departement ? { background: FOND_HORS_DEPARTEMENT } : {}}
             >
-              <div className="tp-txt court">
-                <b>{ev.lieu}</b>
-                {ev.lieu_precis && <div className="tp-lieu-precis">{ev.lieu_precis}</div>}
-              </div>
+              <div className="tp-vertical">{lieuVertical}</div>
             </td>
           )}
           {i === 0 && (
             <td rowSpan={R} className="tp-horaires">
-              {horairesTexte(ev)}
+              <div className="tp-vertical">{horairesVerticaux(ev)}</div>
             </td>
           )}
           {i === 0 && (
@@ -562,6 +582,7 @@ function BlocFormation({ ev, mode, actions }) {
               const n = niveau(c.a);
               return (
                 <td key={j} className={'tp-participant' + classePresence(c.a)}>
+                  {c.a.externe && <span className="tp-ext">ext</span>}
                   {nomExcel(c.a)} {n && <small>({n})</small>}
                   <b className="tp-symbole">{SYMBOLES[c.a.statut_presence] || ''}</b>
                 </td>
@@ -583,7 +604,13 @@ function BlocFormation({ ev, mode, actions }) {
                 )}
                 {ev.tenue && <div className="tp-tenue">(Tenue : {ev.tenue})</div>}
                 {ev.infos && <div className="tp-f-infos">{ev.infos}</div>}
-                {stagiaires.length > 0 && <div className="tp-f-legende">(1) = PSE1 - (2) = PSE2</div>}
+                {stagiaires.length > 0 && (
+                  <div className="tp-f-legende">
+                    {estFcFormateur
+                      ? 'FPSC = Formateur PSC - FPSE = Formateur PSE - FF = Formateur de formateurs'
+                      : '(1) = PSE1 - (2) = PSE2'}
+                  </div>
+                )}
               </div>
             </td>
           )}
