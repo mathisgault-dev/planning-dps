@@ -26,14 +26,11 @@ const FOND_HORS_DEPARTEMENT = '#ffc000';
 // Couleur turquoise des missions préfecture et jurys d'examen
 const FOND_PREFECTURE = '#4bc8d4';
 
-// Jaune des formations
-const FOND_FORMATION = '#ffff00';
-
-// Pêche des réunions
-const FOND_REUNION = '#fce4d6';
-
-// Lavande des évènements associatifs
-const FOND_ASSOCIATIF = '#e4dfec';
+// Couleur de la majorité des cases selon le type
+const FOND_FORMATION = '#ffff00'; // jaune
+const FOND_REUNION = '#fce4d6'; // pêche
+const FOND_ASSOCIATIF = '#e4dfec'; // lavande
+const FOND_PREPARATION = '#fff2cc'; // crème
 
 // Astreinte : nom / lieu en vert, bandeau violet foncé en dessous
 const FOND_ASTREINTE = '#92d050';
@@ -44,7 +41,7 @@ const BLEU_FRANCE = '#0033cc';
 const ROUGE_FRANCE = '#e00000';
 
 // Types sans vérification des équipes de secours
-const TYPES_SANS_VERIF_EQUIPE = ['REUNION', 'EVENEMENT_ASSO'];
+const TYPES_SANS_VERIF_EQUIPE = ['REUNION', 'EVENEMENT_ASSO', 'PREPARATION_DPS'];
 
 const SYMBOLES = { EN_ATTENTE: ' ?', EXCUSE: ' *', ABSENT: ' €' };
 
@@ -335,15 +332,16 @@ function BlocEvenement({ ev, mode, actions }) {
   const estPrefecture = ev.type === 'PREFECTURE' || ev.type === 'JURY';
   const estForm = ev.type === 'FORMATION';
   const estAstreinte = ev.type === 'ASTREINTE';
-  const estReunion = ev.type === 'REUNION';
-  const estAssociatif = ev.type === 'EVENEMENT_ASSO';
   const annule = ev.statut === 'ANNULE';
 
   // Couleur de la majorité des cases selon le type
-  let fondCases = null;
-  if (estForm) fondCases = FOND_FORMATION;
-  if (estReunion) fondCases = FOND_REUNION;
-  if (estAssociatif) fondCases = FOND_ASSOCIATIF;
+  const FONDS_CASES = {
+    FORMATION: FOND_FORMATION,
+    REUNION: FOND_REUNION,
+    EVENEMENT_ASSO: FOND_ASSOCIATIF,
+    PREPARATION_DPS: FOND_PREPARATION,
+  };
+  const fondCases = FONDS_CASES[ev.type] || null;
   const styleCases = fondCases ? { background: fondCases } : {};
 
   let fondManif = type.fond;
@@ -356,7 +354,8 @@ function BlocEvenement({ ev, mode, actions }) {
     fondManif = FOND_ASTREINTE;
     texteManif = '#000000';
   }
-  if (estReunion || estAssociatif) {
+  if (fondCases && !estForm) {
+    // Réunion, évènement associatif, préparation DPS : nom et lieu de la même couleur
     fondManif = fondCases;
     texteManif = '#000000';
   }
