@@ -164,6 +164,59 @@ function surlignerConvoi(texte) {
 }
 
 /*
+  Texte en diagonale (défilé du 13 juillet).
+  La zone est calculée à la taille du texte UNE FOIS tourné,
+  donc la case s'agrandit et rien ne déborde.
+  Un texte long sur une seule ligne est coupé en 2 lignes automatiquement.
+*/
+function TexteDiagonale({ texte }) {
+  let lignes = texte.split('\n').map((l) => l.trim()).filter(Boolean);
+  if (lignes.length === 1 && lignes[0].length > 18) {
+    const mots = lignes[0].split(' ');
+    const milieu = Math.ceil(mots.length / 2);
+    lignes = [mots.slice(0, milieu).join(' '), mots.slice(milieu).join(' ')];
+  }
+
+  const taille = 12; // taille du texte en px
+  const angle = 40; // inclinaison en degrés
+  const rad = (angle * Math.PI) / 180;
+
+  const plusLongue = Math.max(...lignes.map((l) => l.length));
+  const largeurTexte = plusLongue * taille * 0.58;
+  const hauteurTexte = lignes.length * taille * 1.25;
+
+  // Taille du rectangle qui contient le texte tourné
+  const largeur = largeurTexte * Math.cos(rad) + hauteurTexte * Math.sin(rad);
+  const hauteur = largeurTexte * Math.sin(rad) + hauteurTexte * Math.cos(rad);
+
+  return (
+    <div
+      style={{
+        position: 'relative',
+        width: Math.ceil(largeur) + 12,
+        height: Math.ceil(hauteur) + 12,
+        margin: '0 auto',
+      }}
+    >
+      <div
+        style={{
+          position: 'absolute',
+          left: '50%',
+          top: '50%',
+          transform: `translate(-50%, -50%) rotate(-${angle}deg)`,
+          fontSize: taille,
+          lineHeight: 1.25,
+          whiteSpace: 'pre',
+          textAlign: 'center',
+        }}
+      >
+        {lignes.join('\n')}
+      </div>
+    </div>
+  );
+}
+
+/*
   Date :
   - 'simple'   : 24 01. 26
   - 'drapeau'  : petites cases bleu / blanc / rouge (préfecture, jury, astreinte)
@@ -627,15 +680,11 @@ function BlocDefile13({ ev, mode, actions }) {
           ))}
 
           {i === 0 && (
-            <td rowSpan={nbLignes} style={{ ...base, padding: '4px 10px', minWidth: 90 }}>
-              {ev.note_diagonale && (
-                <div
-                  className="tp-txt"
-                  style={{ display: 'inline-block', transform: 'rotate(-50deg)', fontSize: 13 }}
-                >
-                  {ev.note_diagonale}
-                </div>
-              )}
+            <td
+              rowSpan={nbLignes}
+              style={{ ...base, padding: 4, overflow: 'hidden', verticalAlign: 'middle' }}
+            >
+              {ev.note_diagonale && <TexteDiagonale texte={ev.note_diagonale} />}
             </td>
           )}
 
