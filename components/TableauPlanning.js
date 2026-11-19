@@ -26,6 +26,9 @@ const FOND_HORS_DEPARTEMENT = '#ffc000';
 // Couleur turquoise des missions préfecture
 const FOND_PREFECTURE = '#4bc8d4';
 
+// Jaune des formations
+const FOND_FORMATION = '#ffff00';
+
 // Couleurs du drapeau
 const BLEU_FRANCE = '#0033cc';
 const ROUGE_FRANCE = '#e00000';
@@ -59,6 +62,11 @@ function couleurFonction(fonction) {
   if (t.includes('form')) return COULEURS_FONCTIONS.formation;
   if (t.includes('poste') || t.includes('pma')) return COULEURS_FONCTIONS.poste;
   return COULEURS_FONCTIONS.autre;
+}
+
+// Formateur = rôle "Formateur" ou fonction contenant "form" (Formateur, Aide formateur)
+function estFormateur(a) {
+  return a.role === 'FORMATEUR' || (a.fonction && /form/i.test(a.fonction));
 }
 
 // "(Préfecture)" en bleu, blanc, rouge
@@ -156,12 +164,13 @@ function classePresence(a) {
   return c;
 }
 
-// Personnes qui prennent une place : pas les "fonctions seules" (Resp. Dispositif hors équipe…)
-// ni les excusés / absents
+// Personnes qui prennent une place : pas les "fonctions seules" (Resp. Dispositif hors équipe…),
+// pas les formateurs d'une formation, ni les excusés / absents
 function nbOccupees(ev) {
   return (ev.affectations || []).filter(
     (a) =>
       (a.equipe || !a.fonction) &&
+      !(ev.type === 'FORMATION' && estFormateur(a)) &&
       (a.statut_presence === 'INSCRIT' || a.statut_presence === 'EN_ATTENTE')
   ).length;
 }
@@ -267,9 +276,9 @@ function CelluleDivers({ ev, mode, actions, rowSpan }) {
   );
 }
 
-function CelluleVehicules({ ev, rowSpan }) {
+function CelluleVehicules({ ev, rowSpan, fond }) {
   return (
-    <td rowSpan={rowSpan} className="tp-vehicules">
+    <td rowSpan={rowSpan} className="tp-vehicules" style={fond ? { background: fond } : {}}>
       <div className="tp-vehicules-grille">
         {(ev.vehicules || []).map((v) => (
           <span key={v}>{v}</span>
@@ -279,11 +288,13 @@ function CelluleVehicules({ ev, rowSpan }) {
   );
 }
 
-// ---------- Bloc d'un événement "classique" (DPS, astreinte, réunion…) ----------
+// ---------- Bloc d'un événement "classique" (DPS, formation, astreinte, réunion…) ----------
 
 function BlocEvenement({ ev, mode, actions }) {
   const type = infoType(ev.type);
   const estPrefecture = ev.type === 'PREFECTURE';
+  const estForm = ev.type === 'FORMATION';
+  const annule = ev.statut === 'ANNULE';
 
   let fondManif = type.fond;
   let texteManif = type.texte;
@@ -296,10 +307,18 @@ function BlocEvenement({ ev, mode, actions }) {
     texteManif = '#000000';
   }
 
+  // Formation : la majorité des cases en jaune
+  const fondCases = estForm ? FOND_FORMATION : null;
+  const styleCases = fondCases ? { background: fondCases } : {};
+
   // Couleur des cases au-delà des places et de la bande des consignes
   const couleurHorsPlaces = estPrefecture ? FOND_PREFECTURE : null;
 
-  const affs = ev.affectations || [];
+  const toutes = ev.affectations || [];
+
+  // Formation : les formateurs vont dans INFORMATIONS, pas dans les cases
+  const formateurs = estForm ? toutes.filter(estFormateur) : [];
+  const affs = estForm ? toutes.filter((a) => !estFormateur(a)) : toutes;
 
   // Lignes d'équipes (4 cases par ligne)
   const pourEquipes = affs.filter((a) => a.equipe || !a.fonction);
@@ -323,14 +342,27 @@ function BlocEvenement({ ev, mode, actions }) {
   if (ev.consignes) lignes.push({ sorte: 'consigne' });
 
   const R = lignes.length;
-  const classeLigne = ev.statut === 'ANNULE' ? 'tp-annule' : '';
+  const classeLigne = annule ? 'tp-annule' : '';
+
+  // Texte des horaires (+ nombre de formateurs pour une formation)
+  let horaires = horairesTexte(ev);
+  if (estForm && formateurs.length > 0) {
+    horaires += `\n${formateurs.length} Formateur${formateurs.length > 1 ? 's' : ''}`;
+  }
+
+  // Texte des informations (+ "Formateur(s) : …" pour une formation)
+  let infos = ev.infos || '';
+  if (estForm && formateurs.length > 0) {
+    const ligneFormateurs = `Formateur(s) : ${formateurs.map(nomExcel).join(' - ')}`;
+    infos = infos ? `${ligneFormateurs}\n${infos}` : ligneFormateurs;
+  }
 
   return (
     <>
       {lignes.map((ligne, i) => (
         <tr key={i} className={classeLigne}>
           {i === 0 && (
-            <td rowSpan={R} className="tp-date">
+            <td rowSpan={R} className="tp-date" style={annule ? {} : styleCases}>
               <DateEvenement ev={ev} tricolore={estPrefecture} />
               <div className="tp-semaine">{jourSemaine(ev.date_debut)}</div>
               {ev.date_fin && (
@@ -360,7 +392,7 @@ function BlocEvenement({ ev, mode, actions }) {
             </td>
           )}
           {i === 1 && (
-            <td colSpan={2} rowSpan={R - 1} className="tp-sous-titre">
+            <td colSpan={2} rowSpan={R - 1} className="tp-sous-titre" style={styleCases}>
               <div className="tp-txt moyen">
                 {ev.lieu_precis && <div className="tp-lieu-precis">{ev.lieu_precis}</div>}
                 {ev.participants_externes && <div className="tp-externes">{ev.participants_externes}</div>}
@@ -370,8 +402,8 @@ function BlocEvenement({ ev, mode, actions }) {
           )}
 
           {i === 0 && (
-            <td rowSpan={R} className="tp-horaires">
-              {horairesTexte(ev)}
+            <td rowSpan={R} className="tp-horaires" style={styleCases}>
+              <div className="tp-txt">{horaires}</div>
             </td>
           )}
 
@@ -395,10 +427,10 @@ function BlocEvenement({ ev, mode, actions }) {
             </td>
           )}
 
-          {i === 0 && <CelluleVehicules ev={ev} rowSpan={R} />}
+          {i === 0 && <CelluleVehicules ev={ev} rowSpan={R} fond={fondCases} />}
           {i === 0 && (
-            <td rowSpan={R} className="tp-infos">
-              <div className="tp-txt moyen" style={{ margin: 0 }}>{ev.infos}</div>
+            <td rowSpan={R} className="tp-infos" style={styleCases}>
+              <div className="tp-txt moyen" style={{ margin: 0 }}>{infos}</div>
             </td>
           )}
           {i === 0 && <CelluleCase ev={ev} champ="message_rdv" mode={mode} actions={actions} rowSpan={R} />}
@@ -412,7 +444,7 @@ function BlocEvenement({ ev, mode, actions }) {
   );
 }
 
-// ---------- Bloc d'une formation (bande grise + participants cyan) ----------
+// ---------- Bloc d'une formation continue (bande grise + participants cyan) ----------
 
 function datesFormation(ev) {
   if (!ev.date_fin) {
@@ -424,7 +456,6 @@ function datesFormation(ev) {
 
 function BlocFormation({ ev, mode, actions }) {
   const affs = ev.affectations || [];
-  const estFormateur = (a) => a.role === 'FORMATEUR' || (a.fonction && /form/i.test(a.fonction));
   const formateurs = affs.filter(estFormateur);
   const stagiaires = affs.filter((a) => !estFormateur(a));
   const externes = (ev.participants_externes || '')
@@ -565,7 +596,7 @@ export default function TableauPlanning({ titre, evenements, mode = 'lecture', a
                     <td colSpan={NB_COLONNES} />
                   </tr>
                 )}
-                {estFormation(ev) ? (
+                {ev.type === 'FORMATION_CONTINUE' ? (
                   <BlocFormation ev={ev} mode={mode} actions={actions} />
                 ) : (
                   <BlocEvenement ev={ev} mode={mode} actions={actions} />
