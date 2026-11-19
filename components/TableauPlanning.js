@@ -42,8 +42,8 @@ const BORDURE_AG = '3px solid #0022ee';
 const FOND_GALETTE = '#e2efda';
 const NB_PAR_LIGNE_GALETTE = 5;
 
-// Défilé du 13 juillet : bleu clair
-const FOND_DEFILE_13 = '#c5d9f1';
+// Défilés du 13 et du 14 juillet : bleu clair
+const FOND_DEFILE_JUILLET = '#c5d9f1';
 
 // Astreinte : nom / lieu en vert, bandeau violet foncé en dessous
 const FOND_ASTREINTE = '#92d050';
@@ -60,7 +60,7 @@ const ROUGE_DRAPEAU = '#ff0000';
 // Types sans vérification des équipes de secours
 const TYPES_SANS_VERIF_EQUIPE = [
   'REUNION', 'EVENEMENT_ASSO', 'PREPARATION_DPS', 'CEREMONIE', 'DEFILE',
-  'ASSEMBLEE_GENERALE', 'GALETTE', 'DEFILE_13',
+  'ASSEMBLEE_GENERALE', 'GALETTE', 'DEFILE_13', 'DEFILE_14',
 ];
 
 const SYMBOLES = { EN_ATTENTE: ' ?', EXCUSE: ' *', ABSENT: ' €' };
@@ -121,6 +121,22 @@ function participantsExterieurs(ev) {
       equipe: null,
       statut_presence: 'INSCRIT',
     }));
+}
+
+// Personnes d'un défilé : présents (et participants extérieurs) d'abord, excusés / absents ensuite
+function personnesDefile(ev) {
+  const triees = grouperParEquipe(ev.affectations || [], (a) => a).flatMap(([, liste]) => liste);
+  const estPresent = (a) => a.statut_presence === 'INSCRIT' || a.statut_presence === 'EN_ATTENTE';
+  return [
+    ...triees.filter(estPresent),
+    ...participantsExterieurs(ev),
+    ...triees.filter((a) => !estPresent(a)),
+  ];
+}
+
+// Bande du bas d'un défilé : consigne + tenue
+function texteBasDefile(ev) {
+  return [ev.consignes, ev.tenue ? `Tenue : ${ev.tenue}` : null].filter(Boolean).join(' - ');
 }
 
 // "(Préfecture)" en bleu, blanc, rouge
@@ -546,16 +562,9 @@ function BlocGalette({ ev, mode, actions }) {
 
 function BlocDefile13({ ev, mode, actions }) {
   const annule = ev.statut === 'ANNULE';
-  const base = { background: FOND_DEFILE_13 };
+  const base = { background: FOND_DEFILE_JUILLET };
 
-  // Présents (et participants extérieurs) d'abord, excusés / absents ensuite
-  const triees = grouperParEquipe(ev.affectations || [], (a) => a).flatMap(([, liste]) => liste);
-  const estPresent = (a) => a.statut_presence === 'INSCRIT' || a.statut_presence === 'EN_ATTENTE';
-  const liste = [
-    ...triees.filter(estPresent),
-    ...participantsExterieurs(ev),
-    ...triees.filter((a) => !estPresent(a)),
-  ];
+  const liste = personnesDefile(ev);
 
   // 2 colonnes, remplies de haut en bas (colonne 1 puis colonne 2)
   let nbLignes = Math.max(2, Math.ceil(liste.length / 2));
@@ -563,8 +572,7 @@ function BlocDefile13({ ev, mode, actions }) {
   let grille = Array.from({ length: nbLignes }, (_, r) => [liste[r] || null, liste[nbLignes + r] || null]);
   grille = appliquerPlaces(grille, ev.nb_places, 2);
 
-  // Bande du bas : consigne + tenue
-  const texteBas = [ev.consignes, ev.tenue ? `Tenue : ${ev.tenue}` : null].filter(Boolean).join(' - ');
+  const texteBas = texteBasDefile(ev);
   const R = nbLignes + (texteBas ? 1 : 0);
 
   // Véhicules par paires : "V.P.S.T.T. | Remorque Quad"
@@ -640,6 +648,126 @@ function BlocDefile13({ ev, mode, actions }) {
               ))}
             </td>
           )}
+
+          {i === 0 && (
+            <td rowSpan={R} className="tp-infos" style={base}>
+              <div className="tp-txt" style={{ margin: 0 }}>{ev.infos}</div>
+            </td>
+          )}
+          {i === 0 && <CelluleCase ev={ev} champ="message_rdv" mode={mode} actions={actions} rowSpan={R} />}
+          {i === 0 && (
+            <CelluleCase ev={ev} champ="convocation_envoyee" mode={mode} actions={actions} rowSpan={R} />
+          )}
+          {i === 0 && <CelluleDivers ev={ev} mode={mode} actions={actions} rowSpan={R} />}
+        </tr>
+      ))}
+
+      {texteBas && (
+        <tr className={annule ? 'tp-annule' : ''}>
+          <td colSpan={5} style={{ ...base, fontSize: 13, padding: '3px 8px' }}>
+            <div className="tp-txt">{surlignerConvoi(texteBas)}</div>
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
+// ---------- Bloc DÉFILÉ DU 14 JUILLET (2 colonnes de secouristes + ordre du convoi) ----------
+
+// 1 -> "1er", 2 -> "2eme"…
+function rangConvoi(n) {
+  return n === 1 ? '1er' : `${n}eme`;
+}
+
+function BlocDefile14({ ev, mode, actions }) {
+  const annule = ev.statut === 'ANNULE';
+  const base = { background: FOND_DEFILE_JUILLET };
+
+  const liste = personnesDefile(ev);
+
+  // Convoi : une ligne par véhicule, dans l'ordre (sinon les véhicules cochés)
+  const lignesConvoi = (ev.convoi || '')
+    .split('\n')
+    .map((t) => t.trim())
+    .filter(Boolean);
+  const convoi = lignesConvoi.length > 0 ? lignesConvoi : ev.vehicules || [];
+
+  // 2 colonnes, remplies ligne par ligne
+  let nbLignes = Math.max(2, Math.ceil(liste.length / 2), convoi.length);
+  if (ev.nb_places != null) nbLignes = Math.max(nbLignes, Math.ceil(ev.nb_places / 2));
+  let grille = decouper(liste, 2).map((l) => completer(l, 2));
+  while (grille.length < nbLignes) grille.push(completer([], 2));
+  grille = appliquerPlaces(grille, ev.nb_places, 2);
+
+  const texteBas = texteBasDefile(ev);
+  const R = nbLignes + (texteBas ? 1 : 0);
+
+  return (
+    <>
+      {grille.map((ligne, i) => (
+        <tr key={i} className={annule ? 'tp-annule' : ''}>
+          {i === 0 && (
+            <td
+              rowSpan={R}
+              className="tp-date"
+              style={annule ? {} : { ...base, padding: 0, verticalAlign: 'top' }}
+            >
+              <DateEvenement ev={ev} style="grand" />
+              <div className="tp-semaine" style={{ padding: '40px 4px' }}>
+                {jourSemaine(ev.date_debut)}
+              </div>
+            </td>
+          )}
+
+          {i === 0 && (
+            <td className="tp-manif" style={base}>
+              <div style={{ whiteSpace: 'pre-wrap', maxWidth: 190, margin: '0 auto' }}>{ev.titre}</div>
+            </td>
+          )}
+          {i === 0 && (
+            <td className="tp-lieu" style={base}>
+              {ev.lieu}
+            </td>
+          )}
+          {i === 1 && (
+            <td colSpan={2} rowSpan={R - 1} className="tp-sous-titre" style={base}>
+              {ev.lieu_precis && <div className="tp-lieu-precis tp-txt">{ev.lieu_precis}</div>}
+            </td>
+          )}
+
+          {i === 0 && (
+            <td rowSpan={R} className="tp-horaires" style={base}>
+              <div className="tp-txt">{horairesComplets(ev)}</div>
+              {ev.note_horaires && (
+                <div className="tp-txt" style={{ color: '#1f6fbf', fontSize: 12, marginTop: 40 }}>
+                  {ev.note_horaires}
+                </div>
+              )}
+            </td>
+          )}
+
+          {ligne.map((a, j) => (
+            <CellulePersonne key={j} a={a} />
+          ))}
+
+          {/* Place dans le convoi : "Chef de groupe", puis "Véhicule 2", "Véhicule 3"… */}
+          <td style={{ ...base, fontSize: 12, padding: '4px 10px' }}>
+            {convoi[i] ? (i === 0 ? 'Chef de groupe' : `Véhicule ${i + 1}`) : ''}
+          </td>
+
+          {/* Véhicule + rang : "V.P.S.P. 12   |   3eme" */}
+          <td colSpan={2} style={{ ...base, fontSize: 13, padding: '4px 10px', textAlign: 'right' }}>
+            {convoi[i] && (
+              <span className="tp-txt">
+                {convoi[i]}
+                {'    |    '}
+                <span style={{ display: 'inline-block', minWidth: 42, textAlign: 'left' }}>
+                  {rangConvoi(i + 1)}
+                </span>
+              </span>
+            )}
+          </td>
 
           {i === 0 && (
             <td rowSpan={R} className="tp-infos" style={base}>
@@ -1029,6 +1157,7 @@ function BlocSelonType({ ev, mode, actions }) {
   if (ev.type === 'ASSEMBLEE_GENERALE') return <BlocAssemblee ev={ev} mode={mode} actions={actions} />;
   if (ev.type === 'GALETTE') return <BlocGalette ev={ev} mode={mode} actions={actions} />;
   if (ev.type === 'DEFILE_13') return <BlocDefile13 ev={ev} mode={mode} actions={actions} />;
+  if (ev.type === 'DEFILE_14') return <BlocDefile14 ev={ev} mode={mode} actions={actions} />;
   return <BlocEvenement ev={ev} mode={mode} actions={actions} />;
 }
 
