@@ -69,6 +69,24 @@ function estFormateur(a) {
   return a.role === 'FORMATEUR' || (a.fonction && /form/i.test(a.fonction));
 }
 
+// "Participants extérieurs" du formulaire -> une case par nom
+// ex : "EXTERIEUR, EXTERIEUR, EXTERIEUR" -> 3 cases
+function participantsExterieurs(ev) {
+  return (ev.participants_externes || '')
+    .split(/[,;\n]/)
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .map((texte) => ({
+      prenom: texte,
+      nom: '',
+      texteLibre: true,
+      role: 'AUTRE',
+      fonction: null,
+      equipe: null,
+      statut_presence: 'INSCRIT',
+    }));
+}
+
 // "(Préfecture)" en bleu, blanc, rouge
 function MotPrefecture() {
   return (
@@ -104,9 +122,10 @@ function DateEvenement({ ev, tricolore }) {
 
 // ---------- Outils ----------
 
-// Membre : "Thibault J" — Renfort extérieur : "FFSS 89"
+// Membre : "Thibault J" — Renfort : "FFSS 89" — Participant extérieur : texte tel quel
 function nomExcel(a) {
   if (a.externe) return a.externe;
+  if (a.texteLibre) return a.prenom;
   return `${a.prenom} ${(a.nom || '').charAt(0).toUpperCase()}`;
 }
 
@@ -164,15 +183,17 @@ function classePresence(a) {
   return c;
 }
 
-// Personnes qui prennent une place : pas les "fonctions seules" (Resp. Dispositif hors équipe…),
-// pas les formateurs d'une formation, ni les excusés / absents
+// Places occupées : inscrits (sauf "fonctions seules", formateurs d'une formation,
+// excusés / absents) + participants extérieurs
 function nbOccupees(ev) {
-  return (ev.affectations || []).filter(
+  const inscrits = (ev.affectations || []).filter(
     (a) =>
       (a.equipe || !a.fonction) &&
       !(ev.type === 'FORMATION' && estFormateur(a)) &&
       (a.statut_presence === 'INSCRIT' || a.statut_presence === 'EN_ATTENTE')
   ).length;
+  const exterieurs = ev.type === 'FORMATION_CONTINUE' ? 0 : participantsExterieurs(ev).length;
+  return inscrits + exterieurs;
 }
 
 function alertesEquipes(ev) {
@@ -328,6 +349,20 @@ function BlocEvenement({ ev, mode, actions }) {
     for (const morceau of decouper(places, 4)) lignesEquipes.push(completer(morceau, 4));
   }
 
+  // Participants extérieurs : à la suite, une case chacun
+  const exterieurs = participantsExterieurs(ev);
+  if (exterieurs.length > 0) {
+    // On complète d'abord la dernière ligne si elle a des cases vides
+    const derniere = lignesEquipes[lignesEquipes.length - 1];
+    const aPlacer = [...exterieurs];
+    if (derniere) {
+      for (let k = 0; k < derniere.length && aPlacer.length > 0; k++) {
+        if (!derniere[k]) derniere[k] = aPlacer.shift();
+      }
+    }
+    for (const morceau of decouper(aPlacer, 4)) lignesEquipes.push(completer(morceau, 4));
+  }
+
   const morceauxFonctions = decouper(affs.filter((a) => a.fonction), 2);
 
   // Au moins 2 lignes en tout (1 si la bande des consignes est présente)
@@ -395,7 +430,6 @@ function BlocEvenement({ ev, mode, actions }) {
             <td colSpan={2} rowSpan={R - 1} className="tp-sous-titre" style={styleCases}>
               <div className="tp-txt moyen">
                 {ev.lieu_precis && <div className="tp-lieu-precis">{ev.lieu_precis}</div>}
-                {ev.participants_externes && <div className="tp-externes">{ev.participants_externes}</div>}
                 {ev.tenue && <div className="tp-tenue">(Tenue : {ev.tenue})</div>}
               </div>
             </td>
