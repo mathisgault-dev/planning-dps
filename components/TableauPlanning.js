@@ -29,6 +29,10 @@ const FOND_PREFECTURE = '#4bc8d4';
 // Jaune des formations
 const FOND_FORMATION = '#ffff00';
 
+// Astreinte : nom / lieu en vert, bandeau rouge en dessous
+const FOND_ASTREINTE = '#92d050';
+const FOND_BANDEAU_ASTREINTE = '#ff0000';
+
 // Couleurs du drapeau
 const BLEU_FRANCE = '#0033cc';
 const ROUGE_FRANCE = '#e00000';
@@ -320,12 +324,17 @@ function BlocEvenement({ ev, mode, actions }) {
   const type = infoType(ev.type);
   const estPrefecture = ev.type === 'PREFECTURE';
   const estForm = ev.type === 'FORMATION';
+  const estAstreinte = ev.type === 'ASTREINTE';
   const annule = ev.statut === 'ANNULE';
 
   let fondManif = type.fond;
   let texteManif = type.texte;
   if (estPrefecture) {
     fondManif = FOND_PREFECTURE;
+    texteManif = '#000000';
+  }
+  if (estAstreinte) {
+    fondManif = FOND_ASTREINTE;
     texteManif = '#000000';
   }
   if (ev.hors_departement) {
@@ -336,6 +345,11 @@ function BlocEvenement({ ev, mode, actions }) {
   // Formation : la majorité des cases en jaune
   const fondCases = estForm ? FOND_FORMATION : null;
   const styleCases = fondCases ? { background: fondCases } : {};
+
+  // Astreinte : bandeau rouge sous le nom (texte = champ "Lieu précis")
+  const styleSousTitre = estAstreinte
+    ? { background: FOND_BANDEAU_ASTREINTE, color: '#ffffff' }
+    : styleCases;
 
   // Couleur des cases au-delà des places et de la bande des consignes
   const couleurHorsPlaces = estPrefecture ? FOND_PREFECTURE : null;
@@ -431,9 +445,14 @@ function BlocEvenement({ ev, mode, actions }) {
             </td>
           )}
           {i === 1 && (
-            <td colSpan={2} rowSpan={R - 1} className="tp-sous-titre" style={styleCases}>
+            <td colSpan={2} rowSpan={R - 1} className="tp-sous-titre" style={styleSousTitre}>
               <div className="tp-txt moyen">
-                {ev.lieu_precis && <div className="tp-lieu-precis">{ev.lieu_precis}</div>}
+                {ev.lieu_precis &&
+                  (estAstreinte ? (
+                    <div style={{ fontWeight: 700, fontStyle: 'italic' }}>{ev.lieu_precis}</div>
+                  ) : (
+                    <div className="tp-lieu-precis">{ev.lieu_precis}</div>
+                  ))}
                 {ev.tenue && <div className="tp-tenue">(Tenue : {ev.tenue})</div>}
               </div>
             </td>
