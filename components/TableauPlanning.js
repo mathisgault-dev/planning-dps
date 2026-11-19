@@ -33,6 +33,11 @@ const FOND_ASSOCIATIF = '#ccc0da'; // lavande
 const FOND_PREPARATION = '#fff2cc'; // crème
 const FOND_CEREMONIE = '#f2f2f2'; // gris clair (cérémonie, défilé)
 
+// Assemblée générale : crème, texte bleu gras, trait bleu épais
+const FOND_AG = '#fff2cc';
+const BLEU_AG = '#0000cc';
+const BORDURE_AG = '3px solid #0022ee';
+
 // Astreinte : nom / lieu en vert, bandeau violet foncé en dessous
 const FOND_ASTREINTE = '#92d050';
 const FOND_BANDEAU_ASTREINTE = '#7030a0';
@@ -46,7 +51,9 @@ const BLEU_DRAPEAU = '#4472c4';
 const ROUGE_DRAPEAU = '#ff0000';
 
 // Types sans vérification des équipes de secours
-const TYPES_SANS_VERIF_EQUIPE = ['REUNION', 'EVENEMENT_ASSO', 'PREPARATION_DPS', 'CEREMONIE', 'DEFILE'];
+const TYPES_SANS_VERIF_EQUIPE = [
+  'REUNION', 'EVENEMENT_ASSO', 'PREPARATION_DPS', 'CEREMONIE', 'DEFILE', 'ASSEMBLEE_GENERALE',
+];
 
 const SYMBOLES = { EN_ATTENTE: ' ?', EXCUSE: ' *', ABSENT: ' €' };
 
@@ -287,11 +294,12 @@ function CelluleFonction({ a, colSpan }) {
   );
 }
 
-function CelluleCase({ ev, champ, mode, actions, rowSpan }) {
+// styleSup : style en plus (ex : bordure bleue de l'assemblée générale)
+function CelluleCase({ ev, champ, mode, actions, rowSpan, styleSup }) {
   const coche = !!ev[champ];
   const classe = 'tp-coche' + (coche ? ' oui' : '');
   return (
-    <td rowSpan={rowSpan} className="tp-case">
+    <td rowSpan={rowSpan} className="tp-case" style={styleSup}>
       {mode === 'admin' ? (
         <button type="button" className={classe} onClick={() => actions.basculerCase(ev, champ)}>
           ✓
@@ -303,13 +311,17 @@ function CelluleCase({ ev, champ, mode, actions, rowSpan }) {
   );
 }
 
-function CelluleDivers({ ev, mode, actions, rowSpan }) {
+function CelluleDivers({ ev, mode, actions, rowSpan, styleSup }) {
   const s = STATUT_EXCEL[ev.statut] || STATUT_EXCEL.EN_ATTENTE;
   const alertes = mode === 'admin' ? alertesEquipes(ev) : [];
   const compteur = ev.nb_places != null ? `${nbOccupees(ev)}/${ev.nb_places}` : nbOccupees(ev);
 
   return (
-    <td rowSpan={rowSpan} className="tp-statut" style={{ background: s.fond, color: s.couleur }}>
+    <td
+      rowSpan={rowSpan}
+      className="tp-statut"
+      style={{ background: s.fond, color: s.couleur, ...(styleSup || {}) }}
+    >
       <div>{s.texte}</div>
 
       {alertes.length > 0 && (
@@ -349,6 +361,50 @@ function CelluleVehicules({ ev, rowSpan, fond, afficherAucun }) {
         </div>
       )}
     </td>
+  );
+}
+
+// ---------- Bloc ASSEMBLÉE GÉNÉRALE (une seule ligne, grande case centrale) ----------
+
+function BlocAssemblee({ ev, mode, actions }) {
+  const annule = ev.statut === 'ANNULE';
+  const [aaaa, mm, jj] = ev.date_debut.split('-');
+
+  const bords = { borderTop: BORDURE_AG, borderBottom: BORDURE_AG };
+  const base = { background: FOND_AG, color: BLEU_AG, fontWeight: 700, ...bords };
+
+  // Grande case : "Lieu précis   -   Informations"
+  const texteCentral = [ev.lieu_precis, ev.infos].filter(Boolean).join('   -   ');
+
+  return (
+    <tr className={annule ? 'tp-annule' : ''}>
+      <td className="tp-date" style={annule ? { ...base, background: '#ff0000' } : base}>
+        <div>
+          {jj} {mm}. {aaaa.slice(2)}
+        </div>
+        <div className="tp-semaine">{jourSemaine(ev.date_debut)}</div>
+      </td>
+
+      <td className="tp-manif" style={base}>
+        <div className="tp-txt">{ev.titre}</div>
+      </td>
+
+      <td className="tp-lieu" style={base}>
+        {ev.lieu}
+      </td>
+
+      <td className="tp-horaires" style={base}>
+        <div className="tp-txt">{horairesComplets(ev)}</div>
+      </td>
+
+      <td colSpan={6} style={{ ...base, fontSize: 22, padding: '6px 14px' }}>
+        <div className="tp-txt">{texteCentral}</div>
+      </td>
+
+      <CelluleCase ev={ev} champ="message_rdv" mode={mode} actions={actions} styleSup={base} />
+      <CelluleCase ev={ev} champ="convocation_envoyee" mode={mode} actions={actions} styleSup={base} />
+      <CelluleDivers ev={ev} mode={mode} actions={actions} styleSup={bords} />
+    </tr>
   );
 }
 
@@ -709,6 +765,14 @@ function BlocFormation({ ev, mode, actions }) {
   );
 }
 
+// ---------- Choix du bloc selon le type ----------
+
+function BlocSelonType({ ev, mode, actions }) {
+  if (ev.type === 'FORMATION_CONTINUE') return <BlocFormation ev={ev} mode={mode} actions={actions} />;
+  if (ev.type === 'ASSEMBLEE_GENERALE') return <BlocAssemblee ev={ev} mode={mode} actions={actions} />;
+  return <BlocEvenement ev={ev} mode={mode} actions={actions} />;
+}
+
 // ---------- Tableau complet ----------
 
 export default function TableauPlanning({ titre, evenements, mode = 'lecture', actions = {} }) {
@@ -741,11 +805,7 @@ export default function TableauPlanning({ titre, evenements, mode = 'lecture', a
                     <td colSpan={NB_COLONNES} />
                   </tr>
                 )}
-                {ev.type === 'FORMATION_CONTINUE' ? (
-                  <BlocFormation ev={ev} mode={mode} actions={actions} />
-                ) : (
-                  <BlocEvenement ev={ev} mode={mode} actions={actions} />
-                )}
+                <BlocSelonType ev={ev} mode={mode} actions={actions} />
               </Fragment>
             ))}
           </tbody>
