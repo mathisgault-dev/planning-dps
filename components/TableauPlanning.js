@@ -42,6 +42,9 @@ const BORDURE_AG = '3px solid #0022ee';
 const FOND_GALETTE = '#e2efda';
 const NB_PAR_LIGNE_GALETTE = 5;
 
+// Défilé du 13 juillet : bleu clair
+const FOND_DEFILE_13 = '#c5d9f1';
+
 // Astreinte : nom / lieu en vert, bandeau violet foncé en dessous
 const FOND_ASTREINTE = '#92d050';
 const FOND_BANDEAU_ASTREINTE = '#7030a0';
@@ -57,7 +60,7 @@ const ROUGE_DRAPEAU = '#ff0000';
 // Types sans vérification des équipes de secours
 const TYPES_SANS_VERIF_EQUIPE = [
   'REUNION', 'EVENEMENT_ASSO', 'PREPARATION_DPS', 'CEREMONIE', 'DEFILE',
-  'ASSEMBLEE_GENERALE', 'GALETTE',
+  'ASSEMBLEE_GENERALE', 'GALETTE', 'DEFILE_13',
 ];
 
 const SYMBOLES = { EN_ATTENTE: ' ?', EXCUSE: ' *', ABSENT: ' €' };
@@ -128,6 +131,19 @@ function MotPrefecture() {
       <span style={{ color: '#ffffff' }}>fec</span>
       <span style={{ color: ROUGE_FRANCE }}>ture)</span>
     </span>
+  );
+}
+
+// Met "en convoi" en rouge, gras et souligné
+function surlignerConvoi(texte) {
+  return texte.split(/(en convoi)/i).map((morceau, i) =>
+    /^en convoi$/i.test(morceau) ? (
+      <span key={i} style={{ color: '#e00000', fontWeight: 700, textDecoration: 'underline', fontSize: 16 }}>
+        {morceau}
+      </span>
+    ) : (
+      <Fragment key={i}>{morceau}</Fragment>
+    )
   );
 }
 
@@ -526,6 +542,129 @@ function BlocGalette({ ev, mode, actions }) {
   );
 }
 
+// ---------- Bloc DÉFILÉ DU 13 JUILLET (2 colonnes de secouristes + texte en diagonale) ----------
+
+function BlocDefile13({ ev, mode, actions }) {
+  const annule = ev.statut === 'ANNULE';
+  const base = { background: FOND_DEFILE_13 };
+
+  // Présents (et participants extérieurs) d'abord, excusés / absents ensuite
+  const triees = grouperParEquipe(ev.affectations || [], (a) => a).flatMap(([, liste]) => liste);
+  const estPresent = (a) => a.statut_presence === 'INSCRIT' || a.statut_presence === 'EN_ATTENTE';
+  const liste = [
+    ...triees.filter(estPresent),
+    ...participantsExterieurs(ev),
+    ...triees.filter((a) => !estPresent(a)),
+  ];
+
+  // 2 colonnes, remplies de haut en bas (colonne 1 puis colonne 2)
+  let nbLignes = Math.max(2, Math.ceil(liste.length / 2));
+  if (ev.nb_places != null) nbLignes = Math.max(nbLignes, Math.ceil(ev.nb_places / 2));
+  let grille = Array.from({ length: nbLignes }, (_, r) => [liste[r] || null, liste[nbLignes + r] || null]);
+  grille = appliquerPlaces(grille, ev.nb_places, 2);
+
+  // Bande du bas : consigne + tenue
+  const texteBas = [ev.consignes, ev.tenue ? `Tenue : ${ev.tenue}` : null].filter(Boolean).join(' - ');
+  const R = nbLignes + (texteBas ? 1 : 0);
+
+  // Véhicules par paires : "V.P.S.T.T. | Remorque Quad"
+  const lignesVehicules = decouper(ev.vehicules || [], 2).map((paire) => paire.join('  |  '));
+
+  return (
+    <>
+      {grille.map((ligne, i) => (
+        <tr key={i} className={annule ? 'tp-annule' : ''}>
+          {i === 0 && (
+            <td
+              rowSpan={R}
+              className="tp-date"
+              style={annule ? {} : { ...base, padding: 0, verticalAlign: 'top' }}
+            >
+              <DateEvenement ev={ev} style="grand" />
+              <div className="tp-semaine" style={{ padding: '10px 4px' }}>
+                {jourSemaine(ev.date_debut)}
+              </div>
+            </td>
+          )}
+
+          {i === 0 && (
+            <td className="tp-manif" style={base}>
+              <div className="tp-txt">{ev.titre}</div>
+            </td>
+          )}
+          {i === 0 && (
+            <td className="tp-lieu" style={base}>
+              {ev.lieu}
+            </td>
+          )}
+          {i === 1 && (
+            <td colSpan={2} rowSpan={R - 1} className="tp-sous-titre" style={base}>
+              {ev.lieu_precis && <div className="tp-lieu-precis tp-txt">{ev.lieu_precis}</div>}
+            </td>
+          )}
+
+          {i === 0 && (
+            <td rowSpan={R} className="tp-horaires" style={base}>
+              <div className="tp-txt">{horairesComplets(ev)}</div>
+              {ev.note_horaires && (
+                <div className="tp-txt" style={{ color: '#1f6fbf', fontSize: 12, marginTop: 10 }}>
+                  {ev.note_horaires}
+                </div>
+              )}
+            </td>
+          )}
+
+          {ligne.map((a, j) => (
+            <CellulePersonne key={j} a={a} />
+          ))}
+
+          {i === 0 && (
+            <td rowSpan={nbLignes} style={{ ...base, padding: '4px 10px', minWidth: 90 }}>
+              {ev.note_diagonale && (
+                <div
+                  className="tp-txt"
+                  style={{ display: 'inline-block', transform: 'rotate(-50deg)', fontSize: 13 }}
+                >
+                  {ev.note_diagonale}
+                </div>
+              )}
+            </td>
+          )}
+
+          {i === 0 && (
+            <td colSpan={2} rowSpan={nbLignes} style={{ ...base, fontSize: 13 }}>
+              {lignesVehicules.map((texte, k) => (
+                <div key={k} style={{ padding: '10px 6px' }}>
+                  {texte}
+                </div>
+              ))}
+            </td>
+          )}
+
+          {i === 0 && (
+            <td rowSpan={R} className="tp-infos" style={base}>
+              <div className="tp-txt" style={{ margin: 0 }}>{ev.infos}</div>
+            </td>
+          )}
+          {i === 0 && <CelluleCase ev={ev} champ="message_rdv" mode={mode} actions={actions} rowSpan={R} />}
+          {i === 0 && (
+            <CelluleCase ev={ev} champ="convocation_envoyee" mode={mode} actions={actions} rowSpan={R} />
+          )}
+          {i === 0 && <CelluleDivers ev={ev} mode={mode} actions={actions} rowSpan={R} />}
+        </tr>
+      ))}
+
+      {texteBas && (
+        <tr className={annule ? 'tp-annule' : ''}>
+          <td colSpan={5} style={{ ...base, fontSize: 13, padding: '3px 8px' }}>
+            <div className="tp-txt">{surlignerConvoi(texteBas)}</div>
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
 // ---------- Bloc d'un événement "classique" (DPS, formation, astreinte, réunion…) ----------
 
 function BlocEvenement({ ev, mode, actions }) {
@@ -889,6 +1028,7 @@ function BlocSelonType({ ev, mode, actions }) {
   if (ev.type === 'FORMATION_CONTINUE') return <BlocFormation ev={ev} mode={mode} actions={actions} />;
   if (ev.type === 'ASSEMBLEE_GENERALE') return <BlocAssemblee ev={ev} mode={mode} actions={actions} />;
   if (ev.type === 'GALETTE') return <BlocGalette ev={ev} mode={mode} actions={actions} />;
+  if (ev.type === 'DEFILE_13') return <BlocDefile13 ev={ev} mode={mode} actions={actions} />;
   return <BlocEvenement ev={ev} mode={mode} actions={actions} />;
 }
 
