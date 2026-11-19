@@ -29,6 +29,9 @@ const FOND_PREFECTURE = '#4bc8d4';
 // Jaune des formations
 const FOND_FORMATION = '#ffff00';
 
+// Pêche des réunions
+const FOND_REUNION = '#fce4d6';
+
 // Astreinte : nom / lieu en vert, bandeau violet foncé en dessous
 const FOND_ASTREINTE = '#92d050';
 const FOND_BANDEAU_ASTREINTE = '#7030a0';
@@ -213,7 +216,7 @@ function alertesEquipes(ev) {
     alertes.push(`${nbOccupees(ev)} inscrits pour ${ev.nb_places} places`);
   }
 
-  if (!estFormation(ev)) {
+  if (!estFormation(ev) && ev.type !== 'REUNION') {
     const avecEquipe = (ev.affectations || []).filter((a) => a.equipe);
     grouperParEquipe(avecEquipe, (a) => a).forEach(([numero, liste]) => {
       const verif = verifierEquipe(liste);
@@ -325,7 +328,14 @@ function BlocEvenement({ ev, mode, actions }) {
   const estPrefecture = ev.type === 'PREFECTURE';
   const estForm = ev.type === 'FORMATION';
   const estAstreinte = ev.type === 'ASTREINTE';
+  const estReunion = ev.type === 'REUNION';
   const annule = ev.statut === 'ANNULE';
+
+  // Formation : cases en jaune — Réunion : cases en pêche
+  let fondCases = null;
+  if (estForm) fondCases = FOND_FORMATION;
+  if (estReunion) fondCases = FOND_REUNION;
+  const styleCases = fondCases ? { background: fondCases } : {};
 
   let fondManif = type.fond;
   let texteManif = type.texte;
@@ -337,14 +347,14 @@ function BlocEvenement({ ev, mode, actions }) {
     fondManif = FOND_ASTREINTE;
     texteManif = '#000000';
   }
+  if (estReunion) {
+    fondManif = FOND_REUNION;
+    texteManif = '#000000';
+  }
   if (ev.hors_departement) {
     fondManif = FOND_HORS_DEPARTEMENT;
     texteManif = '#000000';
   }
-
-  // Formation : la majorité des cases en jaune
-  const fondCases = estForm ? FOND_FORMATION : null;
-  const styleCases = fondCases ? { background: fondCases } : {};
 
   // Astreinte : bandeau violet foncé sous le nom (texte = champ "Lieu précis")
   const styleSousTitre = estAstreinte
