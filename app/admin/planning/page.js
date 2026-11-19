@@ -272,6 +272,8 @@ export default function Planning() {
     ? vehicules.filter((v) => v.actif || formulaire.vehicules.includes(v.id))
     : [];
 
+  const estAstreinte = formulaire && formulaire.type === 'ASTREINTE';
+
   return (
     <div>
       <div className="barre-outils">
@@ -370,7 +372,7 @@ export default function Planning() {
               <div className="champ pleine-largeur">
                 <label>Titre (manifestation)</label>
                 <input
-                  placeholder="ex : Marathon Perche V."
+                  placeholder={estAstreinte ? "ex : ASTREINTE FIN D'ANNÉE" : 'ex : Marathon Perche V.'}
                   value={formulaire.titre}
                   onChange={(e) => changer('titre', e.target.value)}
                   required
@@ -381,16 +383,18 @@ export default function Planning() {
               <div className="champ">
                 <label>Lieu (commune)</label>
                 <input
-                  placeholder="ex : NAVEIL 41"
+                  placeholder={estAstreinte ? 'ex : CH BLOIS 41' : 'ex : NAVEIL 41'}
                   value={formulaire.lieu}
                   onChange={(e) => changer('lieu', e.target.value)}
                 />
               </div>
 
               <div className="champ">
-                <label>Lieu précis / adresse</label>
+                <label style={estAstreinte ? { color: '#d62828' } : {}}>
+                  {estAstreinte ? 'Bandeau rouge (texte)' : 'Lieu précis / adresse'}
+                </label>
                 <input
-                  placeholder="ex : Salle des Fêtes de Naveil"
+                  placeholder={estAstreinte ? 'ex : ASTREINTE SAMU 41' : 'ex : Salle des Fêtes de Naveil'}
                   value={formulaire.lieu_precis}
                   onChange={(e) => changer('lieu_precis', e.target.value)}
                 />
