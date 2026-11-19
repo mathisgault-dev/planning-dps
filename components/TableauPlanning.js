@@ -23,7 +23,7 @@ const STATUT_EXCEL = {
 // Couleur des cases Manifestation / Lieu pour un DPS hors département
 const FOND_HORS_DEPARTEMENT = '#ffc000';
 
-// Couleur turquoise des missions préfecture
+// Couleur turquoise des missions préfecture et jurys d'examen
 const FOND_PREFECTURE = '#4bc8d4';
 
 // Jaune des formations
@@ -111,7 +111,7 @@ function MotPrefecture() {
   );
 }
 
-// Date : drapeau bleu / blanc / rouge (préfecture, astreinte), simple pour les autres
+// Date : drapeau bleu / blanc / rouge (préfecture, jury, astreinte), simple pour les autres
 function DateEvenement({ ev, tricolore }) {
   const [aaaa, mm, jj] = ev.date_debut.split('-');
   return (
@@ -325,7 +325,8 @@ function CelluleVehicules({ ev, rowSpan, fond }) {
 
 function BlocEvenement({ ev, mode, actions }) {
   const type = infoType(ev.type);
-  const estPrefecture = ev.type === 'PREFECTURE';
+  // Jury d'examen = même affichage que Mission préfecture
+  const estPrefecture = ev.type === 'PREFECTURE' || ev.type === 'JURY';
   const estForm = ev.type === 'FORMATION';
   const estAstreinte = ev.type === 'ASTREINTE';
   const estReunion = ev.type === 'REUNION';
