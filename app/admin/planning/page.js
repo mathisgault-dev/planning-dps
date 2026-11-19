@@ -390,8 +390,8 @@ export default function Planning() {
               </div>
 
               <div className="champ">
-                <label style={estAstreinte ? { color: '#d62828' } : {}}>
-                  {estAstreinte ? 'Bandeau rouge (texte)' : 'Lieu précis / adresse'}
+                <label style={estAstreinte ? { color: '#7030a0' } : {}}>
+                  {estAstreinte ? 'Bandeau violet (texte)' : 'Lieu précis / adresse'}
                 </label>
                 <input
                   placeholder={estAstreinte ? 'ex : ASTREINTE SAMU 41' : 'ex : Salle des Fêtes de Naveil'}
