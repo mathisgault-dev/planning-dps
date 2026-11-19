@@ -27,6 +27,8 @@ const EVENEMENT_VIDE = {
   heure_fin: '',
   heure_debut_2: '',
   heure_fin_2: '',
+  note_horaires: '',
+  note_diagonale: '',
   nb_places: '',
   tenue: '',
   participants_externes: '',
@@ -137,6 +139,8 @@ export default function Planning() {
       heure_fin: ev.heure_fin ? ev.heure_fin.slice(0, 5) : '',
       heure_debut_2: ev.heure_debut_2 ? ev.heure_debut_2.slice(0, 5) : '',
       heure_fin_2: ev.heure_fin_2 ? ev.heure_fin_2.slice(0, 5) : '',
+      note_horaires: ev.note_horaires || '',
+      note_diagonale: ev.note_diagonale || '',
       nb_places: ev.nb_places ?? '',
       tenue: ev.tenue || '',
       participants_externes: ev.participants_externes || '',
@@ -185,6 +189,8 @@ export default function Planning() {
       heure_fin: f.heure_fin || null,
       heure_debut_2: f.heure_debut_2 || null,
       heure_fin_2: f.heure_fin_2 || null,
+      note_horaires: f.note_horaires.trim() || null,
+      note_diagonale: f.note_diagonale.trim() || null,
       nb_places: f.nb_places === '' || f.nb_places === null ? null : Number(f.nb_places),
       tenue: f.tenue.trim() || null,
       participants_externes: f.participants_externes.trim() || null,
@@ -273,6 +279,7 @@ export default function Planning() {
     : [];
 
   const estAstreinte = formulaire && formulaire.type === 'ASTREINTE';
+  const estDefile13 = formulaire && formulaire.type === 'DEFILE_13';
 
   return (
     <div>
@@ -456,6 +463,29 @@ export default function Planning() {
                 />
               </div>
 
+              {estDefile13 && (
+                <>
+                  <div className="champ pleine-largeur">
+                    <label>Note sous les horaires (en bleu)</label>
+                    <textarea
+                      rows={2}
+                      placeholder="ex : 19h00 mise en place des véhicules rue Denis Papin"
+                      value={formulaire.note_horaires}
+                      onChange={(e) => changer('note_horaires', e.target.value)}
+                    />
+                  </div>
+                  <div className="champ pleine-largeur">
+                    <label>Texte en diagonale (Entrée pour passer à la ligne)</label>
+                    <textarea
+                      rows={2}
+                      placeholder={'ex : 2 ou 3 secouristes\npar véhicule'}
+                      value={formulaire.note_diagonale}
+                      onChange={(e) => changer('note_diagonale', e.target.value)}
+                    />
+                  </div>
+                </>
+              )}
+
               <div className="champ">
                 <label>Nombre de places</label>
                 <input
@@ -470,7 +500,7 @@ export default function Planning() {
               <div className="champ">
                 <label>Tenue</label>
                 <input
-                  placeholder="ex : Pull - Pantalon - Rangers"
+                  placeholder="ex : Polo Casquette Pantalon - Rangers"
                   value={formulaire.tenue}
                   onChange={(e) => changer('tenue', e.target.value)}
                 />
@@ -496,10 +526,18 @@ export default function Planning() {
               </div>
 
               <div className="champ pleine-largeur">
-                <label>Consignes (bande jaune, texte rouge, sous les équipes)</label>
+                <label>
+                  {estDefile13
+                    ? 'Bande du bas (la tenue est ajoutée automatiquement)'
+                    : 'Consignes (bande jaune, texte rouge, sous les équipes)'}
+                </label>
                 <textarea
                   rows={2}
-                  placeholder="ex : 4 radios portatives (N° tel donné à l'organisateur : 06 87 82 79 33)"
+                  placeholder={
+                    estDefile13
+                      ? 'ex : Déplacement en convoi'
+                      : "ex : 4 radios portatives (N° tel donné à l'organisateur : 06 87 82 79 33)"
+                  }
                   value={formulaire.consignes}
                   onChange={(e) => changer('consignes', e.target.value)}
                 />
