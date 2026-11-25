@@ -1,7 +1,15 @@
 'use client';
 
 import { Fragment } from 'react';
-import { infoType, estFormation, jourSemaine, dateCourte, horairesTexte } from '../lib/planning';
+import {
+  infoType,
+  estFormation,
+  jourSemaine,
+  dateCourte,
+  horairesTexte,
+  heure,
+  couleurCircuit,
+} from '../lib/planning';
 import { infoRole, grouperParEquipe, verifierEquipe } from '../lib/affectations';
 import './tableau-planning.css';
 
@@ -44,6 +52,10 @@ const NB_PAR_LIGNE_GALETTE = 5;
 
 // Défilés du 13 et du 14 juillet : bleu clair
 const FOND_DEFILE_JUILLET = '#c5d9f1';
+
+// Trail des Châteaux : grande case verte, véhicules en bleu
+const FOND_TRAIL = '#a9d18e';
+const BLEU_VEHICULES_TRAIL = '#2f5597';
 
 // Astreinte : nom / lieu en vert, bandeau violet foncé en dessous
 const FOND_ASTREINTE = '#92d050';
@@ -212,6 +224,60 @@ function TexteDiagonale({ texte }) {
       >
         {lignes.join('\n')}
       </div>
+    </div>
+  );
+}
+
+// ---------- Trail des Châteaux : circuits en couleur ----------
+
+// Colonne HORAIRES : un cadre par circuit ("1er Circuit : / 07h30 à 18h00 / 1 équipe de 3 / (lieu)")
+function HorairesCircuits({ circuits }) {
+  return (
+    <div>
+      {circuits.map((c, k) => {
+        const horaires = c.debut && c.fin ? `${heure(c.debut)}  à  ${heure(c.fin)}` : heure(c.debut);
+        const lignes = [
+          c.nom ? `${c.nom} :` : '',
+          horaires,
+          c.equipe,
+          c.lieu_court ? `(${c.lieu_court})` : '',
+        ].filter(Boolean);
+        return (
+          <div
+            key={k}
+            className="tp-txt"
+            style={{
+              color: couleurCircuit(k),
+              padding: '12px 6px',
+              borderBottom: k < circuits.length - 1 ? '1px solid #999' : 'none',
+            }}
+          >
+            {lignes.join('\n')}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// Colonne INFORMATIONS : RDV de chaque circuit (noir) + lieu (en couleur), puis les infos
+function InfosCircuits({ circuits, infos }) {
+  return (
+    <div style={{ textAlign: 'left' }}>
+      {circuits.map(
+        (c, k) =>
+          (c.rdv || c.lieu) && (
+            <div key={k} style={{ marginBottom: 14 }}>
+              {c.rdv && <div className="tp-txt">{c.rdv}</div>}
+              {c.lieu && (
+                <div className="tp-txt" style={{ color: couleurCircuit(k) }}>
+                  ({c.lieu})
+                </div>
+              )}
+            </div>
+          )
+      )}
+      {infos && <div className="tp-txt">{infos}</div>}
     </div>
   );
 }
@@ -842,7 +908,7 @@ function BlocDefile14({ ev, mode, actions }) {
   );
 }
 
-// ---------- Bloc d'un événement "classique" (DPS, formation, astreinte, réunion…) ----------
+// ---------- Bloc d'un événement "classique" (DPS, formation, astreinte, réunion, trail…) ----------
 
 function BlocEvenement({ ev, mode, actions }) {
   const type = infoType(ev.type);
@@ -852,6 +918,9 @@ function BlocEvenement({ ev, mode, actions }) {
   const estAstreinte = ev.type === 'ASTREINTE';
   // Défilé = même affichage que Cérémonie
   const estCeremonie = ev.type === 'CEREMONIE' || ev.type === 'DEFILE';
+  // Trail des Châteaux = DPS avec des circuits en couleur
+  const estTrail = ev.type === 'TRAIL_CHATEAUX';
+  const circuits = estTrail ? ev.circuits || [] : [];
   const annule = ev.statut === 'ANNULE';
 
   // Couleur de la majorité des cases selon le type
@@ -874,6 +943,10 @@ function BlocEvenement({ ev, mode, actions }) {
   }
   if (estAstreinte) {
     fondManif = FOND_ASTREINTE;
+    texteManif = '#000000';
+  }
+  if (estTrail) {
+    fondManif = FOND_TRAIL;
     texteManif = '#000000';
   }
   if (fondCases && !estForm) {
@@ -933,8 +1006,8 @@ function BlocEvenement({ ev, mode, actions }) {
 
   const morceauxFonctions = decouper(affs.filter((a) => a.fonction), 2);
 
-  // Au moins 2 lignes en tout (1 si la bande des consignes est présente)
-  const minimum = ev.consignes ? 1 : 2;
+  // Au moins 2 lignes en tout (1 si la bande des consignes est présente, toujours 2 pour le trail)
+  const minimum = ev.consignes && !estTrail ? 1 : 2;
   while (lignesEquipes.length + morceauxFonctions.length < minimum) {
     lignesEquipes.push(completer([], 4));
   }
@@ -946,6 +1019,10 @@ function BlocEvenement({ ev, mode, actions }) {
 
   const R = lignes.length;
   const classeLigne = annule ? 'tp-annule' : '';
+
+  // Hauteur de la case du nom / lieu :
+  // 1 ligne en général, toutes les lignes des équipes pour le trail (grande case verte)
+  const nbHaut = estTrail ? Math.max(1, Math.min(lignesEquipes.length, R - 1)) : 1;
 
   // Texte des horaires (+ nombre de formateurs pour une formation)
   let horaires = horairesComplets(ev);
@@ -984,7 +1061,7 @@ function BlocEvenement({ ev, mode, actions }) {
           )}
 
           {i === 0 && (
-            <td className="tp-manif" style={{ background: fondManif, color: texteManif }}>
+            <td rowSpan={nbHaut} className="tp-manif" style={{ background: fondManif, color: texteManif }}>
               <div className="tp-txt court">
                 {ev.titre}
                 {estPrefecture && (
@@ -994,15 +1071,20 @@ function BlocEvenement({ ev, mode, actions }) {
                   </>
                 )}
               </div>
+              {estTrail && ev.note_titre && (
+                <div className="tp-txt" style={{ color: '#1f3fff', fontSize: 13 }}>
+                  {ev.note_titre}
+                </div>
+              )}
             </td>
           )}
           {i === 0 && (
-            <td className="tp-lieu" style={{ background: fondManif, color: texteManif }}>
-              {ev.lieu}
+            <td rowSpan={nbHaut} className="tp-lieu" style={{ background: fondManif, color: texteManif }}>
+              {estTrail ? <div className="tp-txt">{ev.lieu}</div> : ev.lieu}
             </td>
           )}
-          {i === 1 && (
-            <td colSpan={2} rowSpan={R - 1} className="tp-sous-titre" style={styleSousTitre}>
+          {i === nbHaut && (
+            <td colSpan={2} rowSpan={R - nbHaut} className="tp-sous-titre" style={styleSousTitre}>
               <div className="tp-txt moyen">
                 {ev.lieu_precis &&
                   (estAstreinte ? (
@@ -1010,14 +1092,37 @@ function BlocEvenement({ ev, mode, actions }) {
                   ) : (
                     <div className="tp-lieu-precis">{ev.lieu_precis}</div>
                   ))}
+
+                {/* Trail : départs de chaque circuit, soulignés et en couleur */}
+                {circuits.map(
+                  (c, k) =>
+                    c.depart && (
+                      <div
+                        key={k}
+                        style={{
+                          color: couleurCircuit(k),
+                          textDecoration: 'underline',
+                          fontStyle: 'italic',
+                          marginTop: k === 0 ? 14 : 2,
+                        }}
+                      >
+                        {c.depart}
+                      </div>
+                    )
+                )}
+
                 {ev.tenue && <div className="tp-tenue">(Tenue : {ev.tenue})</div>}
               </div>
             </td>
           )}
 
           {i === 0 && (
-            <td rowSpan={R} className="tp-horaires" style={styleCases}>
-              <div className="tp-txt">{horaires}</div>
+            <td rowSpan={R} className="tp-horaires" style={estTrail ? { padding: 0 } : styleCases}>
+              {estTrail && circuits.length > 0 ? (
+                <HorairesCircuits circuits={circuits} />
+              ) : (
+                <div className="tp-txt">{horaires}</div>
+              )}
             </td>
           )}
 
@@ -1037,12 +1142,27 @@ function BlocEvenement({ ev, mode, actions }) {
             </td>
           )}
 
-          {i === 0 && (
-            <CelluleVehicules ev={ev} rowSpan={R} fond={fondCases} afficherAucun={estCeremonie} />
-          )}
+          {i === 0 &&
+            (estTrail ? (
+              // Trail : véhicules les uns sous les autres, en bleu gras
+              <td
+                rowSpan={R}
+                style={{ color: BLEU_VEHICULES_TRAIL, fontWeight: 700, fontSize: 15, padding: '4px 12px' }}
+              >
+                {(ev.vehicules || []).map((v) => (
+                  <div key={v}>{v}</div>
+                ))}
+              </td>
+            ) : (
+              <CelluleVehicules ev={ev} rowSpan={R} fond={fondCases} afficherAucun={estCeremonie} />
+            ))}
           {i === 0 && (
             <td rowSpan={R} className="tp-infos" style={styleCases}>
-              <div className="tp-txt moyen" style={{ margin: 0 }}>{infos}</div>
+              {estTrail ? (
+                <InfosCircuits circuits={circuits} infos={infos} />
+              ) : (
+                <div className="tp-txt moyen" style={{ margin: 0 }}>{infos}</div>
+              )}
             </td>
           )}
           {i === 0 && <CelluleCase ev={ev} champ="message_rdv" mode={mode} actions={actions} rowSpan={R} />}
