@@ -9,6 +9,7 @@ import {
   dateIso,
   dernierJourDuMois,
   dateCourte,
+  couleurCircuit,
 } from '../../../lib/planning';
 import TableauPlanning from '../../../components/TableauPlanning';
 import Inscriptions from './Inscriptions';
@@ -30,6 +31,8 @@ const EVENEMENT_VIDE = {
   note_horaires: '',
   note_diagonale: '',
   convoi: '',
+  note_titre: '',
+  circuits: [],
   nb_places: '',
   tenue: '',
   participants_externes: '',
@@ -40,6 +43,17 @@ const EVENEMENT_VIDE = {
   convocation_envoyee: false,
   message_rdv: false,
   vehicules: [],
+};
+
+const CIRCUIT_VIDE = {
+  nom: '',
+  debut: '',
+  fin: '',
+  equipe: '',
+  lieu_court: '',
+  depart: '',
+  rdv: '',
+  lieu: '',
 };
 
 // Met les données au format attendu par le tableau
@@ -143,6 +157,8 @@ export default function Planning() {
       note_horaires: ev.note_horaires || '',
       note_diagonale: ev.note_diagonale || '',
       convoi: ev.convoi || '',
+      note_titre: ev.note_titre || '',
+      circuits: (ev.circuits || []).map((c) => ({ ...CIRCUIT_VIDE, ...c })),
       nb_places: ev.nb_places ?? '',
       tenue: ev.tenue || '',
       participants_externes: ev.participants_externes || '',
@@ -169,6 +185,27 @@ export default function Planning() {
     }));
   }
 
+  // ----- Circuits (Trail des Châteaux) -----
+
+  function ajouterCircuit() {
+    setFormulaire((f) => {
+      const n = f.circuits.length + 1;
+      const nom = `${n}${n === 1 ? 'er' : 'em'} Circuit`;
+      return { ...f, circuits: [...f.circuits, { ...CIRCUIT_VIDE, nom }] };
+    });
+  }
+
+  function changerCircuit(index, champ, valeur) {
+    setFormulaire((f) => ({
+      ...f,
+      circuits: f.circuits.map((c, k) => (k === index ? { ...c, [champ]: valeur } : c)),
+    }));
+  }
+
+  function retirerCircuit(index) {
+    setFormulaire((f) => ({ ...f, circuits: f.circuits.filter((_, k) => k !== index) }));
+  }
+
   async function enregistrer(e) {
     e.preventDefault();
     setErreur('');
@@ -178,6 +215,11 @@ export default function Planning() {
       setErreur('La date de fin est avant la date de début.');
       return;
     }
+
+    // Circuits : on enlève les espaces en trop et les circuits vides
+    const circuits = f.circuits
+      .map((c) => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, (v || '').trim()])))
+      .filter((c) => Object.values(c).some(Boolean));
 
     const donnees = {
       type: f.type,
@@ -194,6 +236,8 @@ export default function Planning() {
       note_horaires: f.note_horaires.trim() || null,
       note_diagonale: f.note_diagonale.trim() || null,
       convoi: f.convoi.trim() || null,
+      note_titre: f.note_titre.trim() || null,
+      circuits: f.type === 'TRAIL_CHATEAUX' && circuits.length > 0 ? circuits : null,
       nb_places: f.nb_places === '' || f.nb_places === null ? null : Number(f.nb_places),
       tenue: f.tenue.trim() || null,
       participants_externes: f.participants_externes.trim() || null,
@@ -285,6 +329,7 @@ export default function Planning() {
   const estDefile13 = formulaire && formulaire.type === 'DEFILE_13';
   const estDefile14 = formulaire && formulaire.type === 'DEFILE_14';
   const estDefileJuillet = estDefile13 || estDefile14;
+  const estTrail = formulaire && formulaire.type === 'TRAIL_CHATEAUX';
 
   return (
     <div>
@@ -392,13 +437,35 @@ export default function Planning() {
                 />
               </div>
 
+              {estTrail && (
+                <div className="champ pleine-largeur">
+                  <label>Note sous le titre (en bleu)</label>
+                  <input
+                    placeholder="ex : (27 secouristes ?)"
+                    value={formulaire.note_titre}
+                    onChange={(e) => changer('note_titre', e.target.value)}
+                  />
+                </div>
+              )}
+
               <div className="champ">
-                <label>Lieu (commune)</label>
-                <input
-                  placeholder={estAstreinte ? 'ex : CH BLOIS 41' : 'ex : NAVEIL 41'}
-                  value={formulaire.lieu}
-                  onChange={(e) => changer('lieu', e.target.value)}
-                />
+                <label>
+                  {estTrail ? 'Lieu (commune — Entrée pour passer à la ligne)' : 'Lieu (commune)'}
+                </label>
+                {estTrail ? (
+                  <textarea
+                    rows={3}
+                    placeholder={'ex : Maslives\nBlois\nCheverny'}
+                    value={formulaire.lieu}
+                    onChange={(e) => changer('lieu', e.target.value)}
+                  />
+                ) : (
+                  <input
+                    placeholder={estAstreinte ? 'ex : CH BLOIS 41' : 'ex : NAVEIL 41'}
+                    value={formulaire.lieu}
+                    onChange={(e) => changer('lieu', e.target.value)}
+                  />
+                )}
               </div>
 
               <div className="champ">
@@ -406,7 +473,13 @@ export default function Planning() {
                   {estAstreinte ? 'Bandeau violet (texte)' : 'Lieu précis / adresse'}
                 </label>
                 <input
-                  placeholder={estAstreinte ? 'ex : ASTREINTE SAMU 41' : 'ex : Salle des Fêtes de Naveil'}
+                  placeholder={
+                    estAstreinte
+                      ? 'ex : ASTREINTE SAMU 41'
+                      : estTrail
+                        ? 'ex : RDV Château de Cheverny :'
+                        : 'ex : Salle des Fêtes de Naveil'
+                  }
                   value={formulaire.lieu_precis}
                   onChange={(e) => changer('lieu_precis', e.target.value)}
                 />
@@ -467,6 +540,89 @@ export default function Planning() {
                   onChange={(e) => changer('heure_fin_2', e.target.value)}
                 />
               </div>
+
+              {/* ----- Circuits du Trail des Châteaux ----- */}
+              {estTrail && (
+                <div className="champ pleine-largeur">
+                  <label>Circuits (couleur automatique : bleu, rouge, vert, violet…)</label>
+
+                  {formulaire.circuits.map((c, k) => (
+                    <div
+                      key={k}
+                      style={{
+                        border: `2px solid ${couleurCircuit(k)}`,
+                        borderRadius: 8,
+                        padding: 10,
+                        marginBottom: 10,
+                        display: 'grid',
+                        gridTemplateColumns: '1fr 1fr',
+                        gap: 8,
+                      }}
+                    >
+                      <input
+                        placeholder="Nom (ex : 1er Circuit)"
+                        value={c.nom}
+                        onChange={(e) => changerCircuit(k, 'nom', e.target.value)}
+                        style={{ color: couleurCircuit(k), fontWeight: 700 }}
+                      />
+                      <input
+                        placeholder="Équipe (ex : 1 équipe de 3)"
+                        value={c.equipe}
+                        onChange={(e) => changerCircuit(k, 'equipe', e.target.value)}
+                      />
+                      <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                        De
+                        <input
+                          type="time"
+                          value={c.debut}
+                          onChange={(e) => changerCircuit(k, 'debut', e.target.value)}
+                        />
+                      </label>
+                      <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                        à
+                        <input
+                          type="time"
+                          value={c.fin}
+                          onChange={(e) => changerCircuit(k, 'fin', e.target.value)}
+                        />
+                      </label>
+                      <input
+                        placeholder="Lieu court, sous les horaires (ex : S. des F. Maslives)"
+                        value={c.lieu_court}
+                        onChange={(e) => changerCircuit(k, 'lieu_court', e.target.value)}
+                      />
+                      <input
+                        placeholder="Départ, sous le RDV (ex : 0630 1er départ)"
+                        value={c.depart}
+                        onChange={(e) => changerCircuit(k, 'depart', e.target.value)}
+                      />
+                      <input
+                        style={{ gridColumn: 'span 2' }}
+                        placeholder="RDV, colonne Informations (ex : RDV au PCO de Cheverny : 06h30 pour 1er départ à 06h45)"
+                        value={c.rdv}
+                        onChange={(e) => changerCircuit(k, 'rdv', e.target.value)}
+                      />
+                      <input
+                        style={{ gridColumn: 'span 2' }}
+                        placeholder="Lieu complet, en couleur dans Informations (ex : La salle des fêtes de Maslives)"
+                        value={c.lieu}
+                        onChange={(e) => changerCircuit(k, 'lieu', e.target.value)}
+                      />
+                      <div style={{ gridColumn: 'span 2', textAlign: 'right' }}>
+                        <button type="button" className="btn petit gris" onClick={() => retirerCircuit(k)}>
+                          🗑️ Retirer ce circuit
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+
+                  <div>
+                    <button type="button" className="btn petit" onClick={ajouterCircuit}>
+                      + Ajouter un circuit
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {estDefileJuillet && (
                 <div className="champ pleine-largeur">
@@ -540,10 +696,18 @@ export default function Planning() {
               </div>
 
               <div className="champ pleine-largeur">
-                <label>Informations (colonne INFORMATIONS : départ, RDV, briefing…)</label>
+                <label>
+                  {estTrail
+                    ? 'Informations en plus (sous les RDV des circuits)'
+                    : 'Informations (colonne INFORMATIONS : départ, RDV, briefing…)'}
+                </label>
                 <textarea
                   rows={3}
-                  placeholder={'ex : Départ 14h30 de Cour-Cheverny - montage PMA PCO\nRDV Briefing 17h30 à Naveil'}
+                  placeholder={
+                    estTrail
+                      ? 'ex : RDV au PCO de Cheverny : 07h00 pour conducteur VL Caducée\nRDV au PCO VPSP 89 arrivé entre 10h00 et 11h00'
+                      : 'ex : Départ 14h30 de Cour-Cheverny - montage PMA PCO\nRDV Briefing 17h30 à Naveil'
+                  }
                   value={formulaire.infos}
                   onChange={(e) => changer('infos', e.target.value)}
                 />
