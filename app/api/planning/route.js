@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 const SELECTION =
   'id, type, titre, lieu, lieu_precis, date_debut, date_fin, heure_debut, heure_fin, ' +
-  'heure_debut_2, heure_fin_2, fc_type, note_horaires, note_diagonale, convoi, ' +
+  'heure_debut_2, heure_fin_2, fc_type, note_horaires, note_diagonale, convoi, note_titre, circuits, ' +
   'infos, tenue, participants_externes, statut, convocation_envoyee, message_rdv, nb_places, consignes, ' +
   'hors_departement, ' +
   'planning_evenement_vehicules(planning_vehicules(nom)), ' +
@@ -31,6 +31,8 @@ function nettoyer(ev, moiId) {
     note_horaires: ev.note_horaires,
     note_diagonale: ev.note_diagonale,
     convoi: ev.convoi,
+    note_titre: ev.note_titre,
+    circuits: ev.circuits,
     infos: ev.infos,
     tenue: ev.tenue,
     participants_externes: ev.participants_externes,
