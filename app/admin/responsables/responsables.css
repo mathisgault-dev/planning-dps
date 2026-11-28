@@ -1,0 +1,88 @@
+.resp-tableau {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.resp-tableau th,
+.resp-tableau td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid #e5e5e5;
+  vertical-align: middle;
+}
+
+.resp-tableau th {
+  font-size: 12px;
+  text-transform: uppercase;
+  color: #666;
+  background: #f7f7f7;
+}
+
+.resp-badge {
+  display: inline-block;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+  margin: 2px 4px 2px 0;
+}
+
+.resp-moi {
+  margin-left: 8px;
+  font-size: 11px;
+  color: #2e9e44;
+  border: 1px solid #2e9e44;
+  border-radius: 8px;
+  padding: 1px 6px;
+}
+
+.resp-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.resp-actions .btn {
+  margin-left: 6px;
+}
+
+.resp-mdp {
+  display: flex;
+  gap: 8px;
+}
+
+.resp-mdp input {
+  flex: 1;
+  font-family: monospace;
+  font-size: 15px;
+}
+
+.resp-aide {
+  display: block;
+  margin-top: 6px;
+  color: #777;
+  font-size: 12px;
+}
+
+.resp-message {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  background: #e8f6ec;
+  border: 1px solid #2e9e44;
+  color: #1d5e2c;
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+
+.resp-message button {
+  background: none;
+  border: none;
+  font-size: 16px;
+  cursor: pointer;
+  color: inherit;
+}
