@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { supabase } from '../../lib/supabase';
+import { accesPlanning, estAdmin } from '../../lib/comptes';
 import './admin.css';
 
 const MENU = [
@@ -13,16 +14,20 @@ const MENU = [
   { lien: '/admin/reglages', titre: 'Réglages' },
 ];
 
+// Visible seulement pour les administrateurs
+const MENU_ADMIN = [{ lien: '/admin/responsables', titre: 'Responsables' }];
+
 export default function AdminLayout({ children }) {
   // chargement | deconnecte | refuse | ok
   const [etat, setEtat] = useState('chargement');
+  const [admin, setAdmin] = useState(false);
   const [email, setEmail] = useState('');
   const [motdepasse, setMotdepasse] = useState('');
   const [erreur, setErreur] = useState('');
   const [enCours, setEnCours] = useState(false);
   const chemin = usePathname();
 
-  // Vérifie que la personne connectée est bien dans planning_responsables
+  // Vérifie que la personne connectée a le rôle Responsable planning ou Administrateur
   async function verifier(session) {
     if (!session) {
       setEtat('deconnecte');
@@ -30,11 +35,16 @@ export default function AdminLayout({ children }) {
     }
     const { data, error } = await supabase
       .from('planning_responsables')
-      .select('user_id')
+      .select('user_id, roles')
       .eq('user_id', session.user.id)
       .maybeSingle();
 
-    setEtat(error || !data ? 'refuse' : 'ok');
+    if (error || !data || !accesPlanning(data.roles)) {
+      setEtat('refuse');
+      return;
+    }
+    setAdmin(estAdmin(data.roles));
+    setEtat('ok');
   }
 
   useEffect(() => {
@@ -102,6 +112,10 @@ export default function AdminLayout({ children }) {
           </button>
 
           {erreur && <div className="erreur">{erreur}</div>}
+
+          <p style={{ marginTop: 16 }}>
+            <a href="/">← Retour au portail FFSS 41</a>
+          </p>
         </form>
       </div>
     );
@@ -112,22 +126,30 @@ export default function AdminLayout({ children }) {
       <div className="admin-centre">
         <div className="carte-connexion">
           <h1>Accès refusé</h1>
-          <p>Ce compte n'est pas enregistré comme responsable du planning.</p>
+          <p>Ce compte n'a pas le rôle « Responsable planning ».</p>
           <button className="bouton rouge" onClick={deconnexion}>
             Se déconnecter
           </button>
+          <p style={{ marginTop: 16 }}>
+            <a href="/">← Retour au portail FFSS 41</a>
+          </p>
         </div>
       </div>
     );
   }
 
+  const menu = admin ? [...MENU, ...MENU_ADMIN] : MENU;
+
   return (
     <div>
       <header className="admin-entete">
+        <a href="/" style={{ color: 'inherit', textDecoration: 'none', opacity: 0.8 }} title="Portail FFSS 41">
+          ← Portail
+        </a>
         <strong>Planning FFSS 41</strong>
 
         <nav className="admin-menu">
-          {MENU.map((m) => (
+          {menu.map((m) => (
             <a key={m.lien} href={m.lien} className={chemin === m.lien ? 'actif' : ''}>
               {m.titre}
             </a>
