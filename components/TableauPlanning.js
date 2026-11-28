@@ -53,9 +53,13 @@ const NB_PAR_LIGNE_GALETTE = 5;
 // Défilés du 13 et du 14 juillet : bleu clair
 const FOND_DEFILE_JUILLET = '#c5d9f1';
 
-// Trail des Châteaux : grande case verte, véhicules en bleu
+// Trail des Châteaux et Marathon de Cheverny : grande case verte, véhicules en bleu
 const FOND_TRAIL = '#a9d18e';
 const BLEU_VEHICULES_TRAIL = '#2f5597';
+
+// Renforts (ex : FFSS 89) : jaune pâle, texte orange
+const FOND_RENFORT = '#ffe699';
+const ORANGE_RENFORT = '#e69138';
 
 // Astreinte : nom / lieu en vert, bandeau violet foncé en dessous
 const FOND_ASTREINTE = '#92d050';
@@ -84,6 +88,7 @@ const COULEURS_FONCTIONS = {
   poste: '#93c47d', // vert franc : Chef de poste, Chef P.M.A., Resp. P.M.A.
   secretariat: '#ea9999', // rose       : Secrétaire P.M.A., Secrétariat
   conducteur: '#6fa8dc', // bleu       : Conducteur Médecin
+  medecin: '#c4dfb3', // vert tendre : Dr, Médecin, Cond. Dr
   formation: '#cc9966', // brun clair : Formateur, Aide formateur
   jury: '#76a5af', // bleu canard : Jury d'examen
   autre: '#b7b7b7', // gris moyen : toute autre fonction
@@ -98,6 +103,9 @@ function couleurFonction(fonction) {
     .replace(/\./g, '');
 
   if (t.includes('conducteur')) return COULEURS_FONCTIONS.conducteur;
+  if (/(^|\s)dr(\s|$)/.test(t) || t.includes('medecin') || t.includes('docteur')) {
+    return COULEURS_FONCTIONS.medecin;
+  }
   if (t.includes('secr')) return COULEURS_FONCTIONS.secretariat;
   if (t.includes('dispositif')) return COULEURS_FONCTIONS.dispositif;
   if (t.includes('jury')) return COULEURS_FONCTIONS.jury;
@@ -109,6 +117,10 @@ function couleurFonction(fonction) {
 // Formateur encadrant = rôle "Formateur" ou fonction contenant "form" (Formateur, Aide formateur)
 function estFormateur(a) {
   return a.role === 'FORMATEUR' || (a.fonction && /form/i.test(a.fonction));
+}
+
+function estPresent(a) {
+  return a.statut_presence === 'INSCRIT' || a.statut_presence === 'EN_ATTENTE';
 }
 
 // Horaires avec un éventuel 2e créneau (ex : matin + après-midi)
@@ -135,10 +147,22 @@ function participantsExterieurs(ev) {
     }));
 }
 
+// Ajoute les participants extérieurs à la suite des équipes (4 cases par ligne)
+function ajouterExterieurs(lignesEquipes, exterieurs) {
+  if (exterieurs.length === 0) return;
+  const derniere = lignesEquipes[lignesEquipes.length - 1];
+  const aPlacer = [...exterieurs];
+  if (derniere) {
+    for (let k = 0; k < derniere.length && aPlacer.length > 0; k++) {
+      if (!derniere[k]) derniere[k] = aPlacer.shift();
+    }
+  }
+  for (const morceau of decouper(aPlacer, 4)) lignesEquipes.push(completer(morceau, 4));
+}
+
 // Personnes d'un défilé : présents (et participants extérieurs) d'abord, excusés / absents ensuite
 function personnesDefile(ev) {
   const triees = grouperParEquipe(ev.affectations || [], (a) => a).flatMap(([, liste]) => liste);
-  const estPresent = (a) => a.statut_presence === 'INSCRIT' || a.statut_presence === 'EN_ATTENTE';
   return [
     ...triees.filter(estPresent),
     ...participantsExterieurs(ev),
@@ -390,8 +414,9 @@ function nbOccupees(ev) {
   const inscrits = (ev.affectations || []).filter(
     (a) =>
       (a.equipe || !a.fonction) &&
+      !(ev.type === 'MARATHON_CHEVERNY' && a.fonction) &&
       !(estFormation(ev) && estFormateur(a)) &&
-      (a.statut_presence === 'INSCRIT' || a.statut_presence === 'EN_ATTENTE')
+      estPresent(a)
   ).length;
   return inscrits + participantsExterieurs(ev).length;
 }
@@ -405,7 +430,10 @@ function alertesEquipes(ev) {
   }
 
   if (!estFormation(ev) && !TYPES_SANS_VERIF_EQUIPE.includes(ev.type)) {
-    const avecEquipe = (ev.affectations || []).filter((a) => a.equipe);
+    // Marathon : les fonctions ont un numéro d'équipe pour être regroupées, on ne les vérifie pas
+    const avecEquipe = (ev.affectations || []).filter(
+      (a) => a.equipe && !(ev.type === 'MARATHON_CHEVERNY' && a.fonction)
+    );
     grouperParEquipe(avecEquipe, (a) => a).forEach(([numero, liste]) => {
       const verif = verifierEquipe(liste);
       if (!verif.ok) alertes.push(`Éq. ${numero} : ${verif.problemes.join(', ')}`);
@@ -516,6 +544,20 @@ function CelluleVehicules({ ev, rowSpan, fond, afficherAucun }) {
           ))}
         </div>
       )}
+    </td>
+  );
+}
+
+// Véhicules les uns sous les autres, en bleu gras (trail, marathon)
+function CelluleVehiculesColonne({ ev, rowSpan }) {
+  return (
+    <td
+      rowSpan={rowSpan}
+      style={{ color: BLEU_VEHICULES_TRAIL, fontWeight: 700, fontSize: 15, padding: '4px 12px' }}
+    >
+      {(ev.vehicules || []).map((v) => (
+        <div key={v}>{v}</div>
+      ))}
     </td>
   );
 }
@@ -908,6 +950,209 @@ function BlocDefile14({ ev, mode, actions }) {
   );
 }
 
+// ---------- Bloc MARATHON DE CHEVERNY (équipes, renforts, lignes de fonctions avec véhicule) ----------
+
+// Largeur des cases d'une ligne de fonctions selon leur nombre (4 colonnes au total)
+const LARGEURS_FONCTIONS = { 1: [4], 2: [2, 2], 3: [2, 1, 1], 4: [1, 1, 1, 1] };
+
+// Véhicule d'une ligne du bas : rouge si c'est le P.M.A., sinon bleu
+function styleVehiculeBas(texte) {
+  return {
+    color: /p\.?\s*m\.?\s*a/i.test(texte || '') ? '#e00000' : BLEU_VEHICULES_TRAIL,
+    fontWeight: 700,
+    fontSize: 15,
+    padding: '4px 10px',
+  };
+}
+
+function BlocMarathon({ ev, mode, actions }) {
+  const annule = ev.statut === 'ANNULE';
+  const vert = { background: FOND_TRAIL, color: '#000000' };
+
+  const toutes = ev.affectations || [];
+  const fonctions = toutes.filter((a) => a.fonction);
+  const renforts = toutes.filter((a) => a.externe && !a.fonction);
+  const membres = toutes.filter((a) => !a.externe && !a.fonction);
+  const exterieurs = participantsExterieurs(ev);
+
+  // 1) Équipes de secouristes (4 cases par ligne)
+  let lignesEquipes = [];
+  for (const [numero, liste] of grouperParEquipe(membres, (a) => a)) {
+    const places = numero === 0 ? liste : placerEquipe(liste);
+    for (const morceau of decouper(places, 4)) lignesEquipes.push(completer(morceau, 4));
+  }
+  ajouterExterieurs(lignesEquipes, exterieurs);
+  while (lignesEquipes.length < 2) lignesEquipes.push(completer([], 4));
+  lignesEquipes = appliquerPlaces(lignesEquipes, ev.nb_places, 4);
+
+  // 2) Renforts (ex : FFSS 89) sur leurs propres lignes
+  const lignesRenforts = decouper(renforts, 4).map((l) => completer(l, 4).map((c) => c || 'gris'));
+
+  // 3) Fonctions : même numéro d'équipe = même ligne (4 max), sans numéro = 2 par ligne
+  const groupes = new Map();
+  const seules = [];
+  for (const a of fonctions) {
+    if (a.equipe) {
+      if (!groupes.has(a.equipe)) groupes.set(a.equipe, []);
+      groupes.get(a.equipe).push(a);
+    } else {
+      seules.push(a);
+    }
+  }
+  const lignesFonctions = [
+    ...[...groupes.keys()].sort((x, y) => x - y).flatMap((n) => decouper(groupes.get(n), 4)),
+    ...decouper(seules, 2),
+  ];
+
+  // Véhicules des lignes du bas : renforts d'abord, puis chaque ligne de fonctions
+  const vehiculesBas = (ev.vehicules_bas || '').split('\n').map((t) => t.trim());
+  let k = 0;
+  const vehiculeRenforts = lignesRenforts.length > 0 ? vehiculesBas[k++] || '' : '';
+
+  const lignes = [
+    ...lignesEquipes.map((cellules) => ({ sorte: 'equipe', cellules })),
+    ...lignesRenforts.map((cellules, r) => ({ sorte: 'renfort', cellules, premier: r === 0 })),
+    ...lignesFonctions.map((cellules) => ({
+      sorte: 'fonction',
+      cellules,
+      vehicule: vehiculesBas[k++] || '',
+      fond: couleurFonction(cellules[0].fonction),
+    })),
+  ];
+  if (ev.consignes) lignes.push({ sorte: 'consigne' });
+
+  const R = lignes.length;
+  const nbHaut = Math.max(1, Math.min(lignesEquipes.length, R - 1));
+
+  // Comptes sous les horaires
+  const nbEquipes = new Set([...membres, ...renforts].filter((a) => a.equipe).map((a) => a.equipe)).size;
+  const nbReels = [...membres, ...renforts].filter(estPresent).length + exterieurs.length;
+  const comptes = [
+    nbEquipes > 0 ? `${nbEquipes} équipe${nbEquipes > 1 ? 's' : ''}` : null,
+    ev.nb_prevus != null ? `${ev.nb_prevus} secouristes\nprévus` : null,
+    `${nbReels} secouriste${nbReels > 1 ? 's' : ''}\nréel${nbReels > 1 ? 's' : ''}`,
+  ].filter(Boolean);
+
+  return (
+    <>
+      {lignes.map((ligne, i) => (
+        <tr key={i} className={annule ? 'tp-annule' : ''}>
+          {i === 0 && (
+            <td rowSpan={R} className="tp-date">
+              <DateEvenement ev={ev} style="simple" />
+              <div className="tp-semaine" style={{ marginTop: 40 }}>
+                {jourSemaine(ev.date_debut)}
+              </div>
+            </td>
+          )}
+
+          {i === 0 && (
+            <td rowSpan={nbHaut} className="tp-manif" style={ev.hors_departement ? { background: FOND_HORS_DEPARTEMENT } : vert}>
+              <div className="tp-txt">{ev.titre}</div>
+              {ev.note_titre && (
+                <div className="tp-txt" style={{ color: '#1f3fff', fontSize: 13 }}>
+                  {ev.note_titre}
+                </div>
+              )}
+            </td>
+          )}
+          {i === 0 && (
+            <td rowSpan={nbHaut} className="tp-lieu" style={ev.hors_departement ? { background: FOND_HORS_DEPARTEMENT } : vert}>
+              <div className="tp-txt">{ev.lieu}</div>
+            </td>
+          )}
+          {i === nbHaut && (
+            <td colSpan={2} rowSpan={R - nbHaut} className="tp-sous-titre">
+              <div className="tp-txt moyen">
+                {ev.lieu_precis && <div className="tp-lieu-precis">{ev.lieu_precis}</div>}
+                {ev.tenue && <div className="tp-tenue">(Tenue : {ev.tenue})</div>}
+              </div>
+            </td>
+          )}
+
+          {i === 0 && (
+            <td rowSpan={R} className="tp-horaires">
+              <div className="tp-txt">{horairesComplets(ev)}</div>
+              <div style={{ marginTop: 60 }}>
+                {comptes.map((t, n) => (
+                  <div key={n} className="tp-txt" style={{ marginBottom: 16 }}>
+                    {t}
+                  </div>
+                ))}
+              </div>
+            </td>
+          )}
+
+          {/* Secouristes et renforts */}
+          {(ligne.sorte === 'equipe' || ligne.sorte === 'renfort') &&
+            ligne.cellules.map((a, j) => <CellulePersonne key={j} a={a} />)}
+
+          {/* Fonctions : toute la ligne prend la couleur de la 1re fonction */}
+          {ligne.sorte === 'fonction' &&
+            ligne.cellules.map((a, j) => (
+              <td
+                key={j}
+                colSpan={LARGEURS_FONCTIONS[ligne.cellules.length][j]}
+                className={'tp-fonction' + classePresence(a)}
+                style={{ background: ligne.fond }}
+              >
+                {a.fonction} : <b>{nomExcel(a)}</b>
+                <b className="tp-symbole">{SYMBOLES[a.statut_presence] || ''}</b>
+              </td>
+            ))}
+
+          {ligne.sorte === 'consigne' && (
+            <td colSpan={5} className="tp-consigne">
+              <div className="tp-txt long">{ev.consignes}</div>
+            </td>
+          )}
+
+          {/* Colonne VÉHICULES : les véhicules du dispositif, puis un véhicule par ligne du bas */}
+          {i === 0 && <CelluleVehiculesColonne ev={ev} rowSpan={lignesEquipes.length} />}
+          {ligne.sorte === 'renfort' && ligne.premier && (
+            <td
+              rowSpan={lignesRenforts.length}
+              style={{ background: FOND_RENFORT, color: ORANGE_RENFORT, fontSize: 15, padding: '4px 10px' }}
+            >
+              <div className="tp-txt">{vehiculeRenforts}</div>
+            </td>
+          )}
+          {ligne.sorte === 'fonction' && (
+            <td style={{ ...styleVehiculeBas(ligne.vehicule), background: ligne.fond }}>
+              <div className="tp-txt">{ligne.vehicule}</div>
+            </td>
+          )}
+
+          {/* INFORMATIONS : les lignes qui commencent par "(" sont en rouge */}
+          {i === 0 && (
+            <td rowSpan={R} className="tp-infos">
+              <div style={{ textAlign: 'left' }}>
+                {(ev.infos || '').split('\n').map((l, n) => (
+                  <div
+                    key={n}
+                    className="tp-txt"
+                    style={{
+                      color: l.trim().startsWith('(') ? '#e00000' : undefined,
+                      marginBottom: 14,
+                    }}
+                  >
+                    {l || ' '}
+                  </div>
+                ))}
+              </div>
+            </td>
+          )}
+          {i === 0 && <CelluleCase ev={ev} champ="message_rdv" mode={mode} actions={actions} rowSpan={R} />}
+          {i === 0 && (
+            <CelluleCase ev={ev} champ="convocation_envoyee" mode={mode} actions={actions} rowSpan={R} />
+          )}
+          {i === 0 && <CelluleDivers ev={ev} mode={mode} actions={actions} rowSpan={R} />}
+        </tr>
+      ))}
+    </>
+  );
+}
+
 // ---------- Bloc d'un événement "classique" (DPS, formation, astreinte, réunion, trail…) ----------
 
 function BlocEvenement({ ev, mode, actions }) {
@@ -992,19 +1237,9 @@ function BlocEvenement({ ev, mode, actions }) {
   }
 
   // Participants extérieurs : à la suite, une case chacun
-  const exterieurs = participantsExterieurs(ev);
-  if (exterieurs.length > 0) {
-    const derniere = lignesEquipes[lignesEquipes.length - 1];
-    const aPlacer = [...exterieurs];
-    if (derniere) {
-      for (let k = 0; k < derniere.length && aPlacer.length > 0; k++) {
-        if (!derniere[k]) derniere[k] = aPlacer.shift();
-      }
-    }
-    for (const morceau of decouper(aPlacer, 4)) lignesEquipes.push(completer(morceau, 4));
-  }
+  ajouterExterieurs(lignesEquipes, participantsExterieurs(ev));
 
-  const morceauxFonctions = decouper(affs.filter((a) => a.fonction), 2);
+  const morceauxFonctions = decouper(affs.filter((a) => a.fonction && !a.equipe), 2);
 
   // Au moins 2 lignes en tout (1 si la bande des consignes est présente, toujours 2 pour le trail)
   const minimum = ev.consignes && !estTrail ? 1 : 2;
@@ -1144,15 +1379,7 @@ function BlocEvenement({ ev, mode, actions }) {
 
           {i === 0 &&
             (estTrail ? (
-              // Trail : véhicules les uns sous les autres, en bleu gras
-              <td
-                rowSpan={R}
-                style={{ color: BLEU_VEHICULES_TRAIL, fontWeight: 700, fontSize: 15, padding: '4px 12px' }}
-              >
-                {(ev.vehicules || []).map((v) => (
-                  <div key={v}>{v}</div>
-                ))}
-              </td>
+              <CelluleVehiculesColonne ev={ev} rowSpan={R} />
             ) : (
               <CelluleVehicules ev={ev} rowSpan={R} fond={fondCases} afficherAucun={estCeremonie} />
             ))}
@@ -1327,6 +1554,7 @@ function BlocSelonType({ ev, mode, actions }) {
   if (ev.type === 'GALETTE') return <BlocGalette ev={ev} mode={mode} actions={actions} />;
   if (ev.type === 'DEFILE_13') return <BlocDefile13 ev={ev} mode={mode} actions={actions} />;
   if (ev.type === 'DEFILE_14') return <BlocDefile14 ev={ev} mode={mode} actions={actions} />;
+  if (ev.type === 'MARATHON_CHEVERNY') return <BlocMarathon ev={ev} mode={mode} actions={actions} />;
   return <BlocEvenement ev={ev} mode={mode} actions={actions} />;
 }
 
