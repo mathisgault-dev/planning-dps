@@ -1,0 +1,109 @@
+.portail {
+  min-height: 100vh;
+  background: #f2f4f7;
+  display: flex;
+  flex-direction: column;
+}
+
+.portail-entete {
+  background: #0f2a4a;
+  color: #ffffff;
+  text-align: center;
+  padding: 36px 20px 30px;
+}
+
+.portail-logo {
+  display: inline-block;
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: 2px;
+  background: #d62828;
+  padding: 6px 14px;
+  border-radius: 6px;
+  margin-bottom: 14px;
+}
+
+.portail-entete h1 {
+  margin: 0 0 6px;
+  font-size: 26px;
+}
+
+.portail-entete p {
+  margin: 0;
+  opacity: 0.75;
+}
+
+.portail-grille {
+  flex: 1;
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 28px 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  box-sizing: border-box;
+}
+
+.portail-carte {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 20px;
+  text-decoration: none;
+  color: #1b1b1b;
+  border: 1px solid #e1e5ea;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+
+.portail-carte:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.1);
+}
+
+.portail-icone {
+  font-size: 30px;
+}
+
+.portail-titre {
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.portail-texte {
+  color: #555;
+  font-size: 14px;
+  flex: 1;
+}
+
+.portail-pied {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.portail-public {
+  font-size: 12px;
+  font-weight: 600;
+  background: #e8eef6;
+  color: #0f2a4a;
+  padding: 3px 9px;
+  border-radius: 10px;
+}
+
+.portail-externe {
+  font-size: 12px;
+  color: #888;
+}
+
+.portail-bas {
+  text-align: center;
+  color: #999;
+  font-size: 12px;
+  padding: 16px;
+}
