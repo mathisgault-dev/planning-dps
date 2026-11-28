@@ -33,6 +33,8 @@ const EVENEMENT_VIDE = {
   convoi: '',
   note_titre: '',
   circuits: [],
+  nb_prevus: '',
+  vehicules_bas: '',
   nb_places: '',
   tenue: '',
   participants_externes: '',
@@ -159,6 +161,8 @@ export default function Planning() {
       convoi: ev.convoi || '',
       note_titre: ev.note_titre || '',
       circuits: (ev.circuits || []).map((c) => ({ ...CIRCUIT_VIDE, ...c })),
+      nb_prevus: ev.nb_prevus ?? '',
+      vehicules_bas: ev.vehicules_bas || '',
       nb_places: ev.nb_places ?? '',
       tenue: ev.tenue || '',
       participants_externes: ev.participants_externes || '',
@@ -238,6 +242,9 @@ export default function Planning() {
       convoi: f.convoi.trim() || null,
       note_titre: f.note_titre.trim() || null,
       circuits: f.type === 'TRAIL_CHATEAUX' && circuits.length > 0 ? circuits : null,
+      nb_prevus: f.nb_prevus === '' || f.nb_prevus === null ? null : Number(f.nb_prevus),
+      // On garde les lignes vides du milieu (elles servent à sauter une ligne)
+      vehicules_bas: f.vehicules_bas.replace(/\s+$/, '') || null,
       nb_places: f.nb_places === '' || f.nb_places === null ? null : Number(f.nb_places),
       tenue: f.tenue.trim() || null,
       participants_externes: f.participants_externes.trim() || null,
@@ -330,6 +337,7 @@ export default function Planning() {
   const estDefile14 = formulaire && formulaire.type === 'DEFILE_14';
   const estDefileJuillet = estDefile13 || estDefile14;
   const estTrail = formulaire && formulaire.type === 'TRAIL_CHATEAUX';
+  const estMarathon = formulaire && formulaire.type === 'MARATHON_CHEVERNY';
 
   return (
     <div>
@@ -437,11 +445,11 @@ export default function Planning() {
                 />
               </div>
 
-              {estTrail && (
+              {(estTrail || estMarathon) && (
                 <div className="champ pleine-largeur">
                   <label>Note sous le titre (en bleu)</label>
                   <input
-                    placeholder="ex : (27 secouristes ?)"
+                    placeholder={estMarathon ? 'ex : (32 secouristes ?)' : 'ex : (27 secouristes ?)'}
                     value={formulaire.note_titre}
                     onChange={(e) => changer('note_titre', e.target.value)}
                   />
@@ -450,12 +458,14 @@ export default function Planning() {
 
               <div className="champ">
                 <label>
-                  {estTrail ? 'Lieu (commune — Entrée pour passer à la ligne)' : 'Lieu (commune)'}
+                  {estTrail || estMarathon
+                    ? 'Lieu (commune — Entrée pour passer à la ligne)'
+                    : 'Lieu (commune)'}
                 </label>
-                {estTrail ? (
+                {estTrail || estMarathon ? (
                   <textarea
                     rows={3}
-                    placeholder={'ex : Maslives\nBlois\nCheverny'}
+                    placeholder={estMarathon ? 'ex : CHEVERNY 41' : 'ex : Maslives\nBlois\nCheverny'}
                     value={formulaire.lieu}
                     onChange={(e) => changer('lieu', e.target.value)}
                   />
@@ -478,7 +488,9 @@ export default function Planning() {
                       ? 'ex : ASTREINTE SAMU 41'
                       : estTrail
                         ? 'ex : RDV Château de Cheverny :'
-                        : 'ex : Salle des Fêtes de Naveil'
+                        : estMarathon
+                          ? 'ex : RDV Château de Cheverny'
+                          : 'ex : Salle des Fêtes de Naveil'
                   }
                   value={formulaire.lieu_precis}
                   onChange={(e) => changer('lieu_precis', e.target.value)}
@@ -540,6 +552,39 @@ export default function Planning() {
                   onChange={(e) => changer('heure_fin_2', e.target.value)}
                 />
               </div>
+
+              {/* ----- Marathon de Cheverny ----- */}
+              {estMarathon && (
+                <>
+                  <div className="champ">
+                    <label>Secouristes prévus (sous les horaires)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="ex : 34"
+                      value={formulaire.nb_prevus}
+                      onChange={(e) => changer('nb_prevus', e.target.value)}
+                    />
+                  </div>
+                  <div className="champ">
+                    <label style={{ fontSize: 12, color: '#666' }}>
+                      Les équipes et les secouristes réels sont comptés automatiquement.
+                    </label>
+                  </div>
+                  <div className="champ pleine-largeur">
+                    <label>
+                      Véhicules des lignes du bas — une ligne chacun, dans l'ordre : d'abord les
+                      renforts, puis chaque ligne de fonctions (ligne vide = case vide)
+                    </label>
+                    <textarea
+                      rows={4}
+                      placeholder={'V.P.S.P. FFSS 89\nP.M.A.\nV.L.C. 41\nV.L.T.T. 41'}
+                      value={formulaire.vehicules_bas}
+                      onChange={(e) => changer('vehicules_bas', e.target.value)}
+                    />
+                  </div>
+                </>
+              )}
 
               {/* ----- Circuits du Trail des Châteaux ----- */}
               {estTrail && (
@@ -699,14 +744,18 @@ export default function Planning() {
                 <label>
                   {estTrail
                     ? 'Informations en plus (sous les RDV des circuits)'
-                    : 'Informations (colonne INFORMATIONS : départ, RDV, briefing…)'}
+                    : estMarathon
+                      ? 'Informations (les lignes qui commencent par « ( » sont en rouge)'
+                      : 'Informations (colonne INFORMATIONS : départ, RDV, briefing…)'}
                 </label>
                 <textarea
-                  rows={3}
+                  rows={estMarathon ? 5 : 3}
                   placeholder={
                     estTrail
                       ? 'ex : RDV au PCO de Cheverny : 07h00 pour conducteur VL Caducée\nRDV au PCO VPSP 89 arrivé entre 10h00 et 11h00'
-                      : 'ex : Départ 14h30 de Cour-Cheverny - montage PMA PCO\nRDV Briefing 17h30 à Naveil'
+                      : estMarathon
+                        ? "ex : RDV au PCO de Cheverny : pour l'ensemble des secouristes\n(Prévoir V.P.S.T.T. pour le parc du Château de Cheverny)\n(Briefing à 0700 au PCO avant mise en place du dispositif)"
+                        : 'ex : Départ 14h30 de Cour-Cheverny - montage PMA PCO\nRDV Briefing 17h30 à Naveil'
                   }
                   value={formulaire.infos}
                   onChange={(e) => changer('infos', e.target.value)}
