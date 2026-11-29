@@ -11,6 +11,7 @@ const MENU = [
   { lien: '/admin/planning', titre: 'Planning' },
   { lien: '/admin/membres', titre: 'Membres' },
   { lien: '/admin/vehicules', titre: 'Véhicules' },
+  { lien: '/admin/geoloc', titre: 'Géolocalisation' },
   { lien: '/admin/reglages', titre: 'Réglages' },
 ];
 
