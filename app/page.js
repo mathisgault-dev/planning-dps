@@ -20,6 +20,13 @@ const OUTILS = [
     public: 'Responsables',
   },
   {
+    titre: 'Géolocalisation',
+    texte: 'Suivre les ambulances en temps réel sur les DPS',
+    lien: '/admin/geoloc',
+    icone: '📍',
+    public: 'Responsables',
+  },
+  {
     titre: 'Formations',
     texte: 'Sessions, stagiaires, formateurs et documents de session',
     lien: 'https://gestion-formations-one.vercel.app',
@@ -33,14 +40,6 @@ const OUTILS = [
     lien: 'https://simulateur-ffss.vercel.app',
     icone: '🧭',
     public: 'Animateurs',
-    externe: true,
-  },
-  {
-    titre: 'Géolocalisation',
-    texte: 'Suivre les ambulances en temps réel sur les DPS',
-    lien: 'https://geoloc-ambulances.vercel.app',
-    icone: '📍',
-    public: 'Responsables',
     externe: true,
   },
 ];
